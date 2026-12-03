@@ -94,8 +94,10 @@ jobs:
         include:
           - platform: linux/amd64
             runner: ubuntu-24.04
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
+          # ARM build off while the repository is private (free ARM runners
+          # are for public repositories only). Uncomment when it is public.
+          # - platform: linux/arm64
+          #   runner: ubuntu-24.04-arm
     steps:
       - name: Check out
         uses: actions/checkout@v4
