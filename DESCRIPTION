@@ -1,0 +1,46 @@
+Package: fourCprimeR
+Type: Package
+Title: Design primers and choose restriction enzymes for multi-viewpoint 4C-seq
+Version: 0.99.0
+Authors@R: c(
+    person("Yotam", "Drier", role = c("aut", "cre"),
+        email = "yotam.drier@mail.huji.ac.il"))
+Description: Designs inverse-PCR primers for 4C-seq (circular chromosome
+    conformation capture followed by sequencing) experiments. For each
+    region of interest the package digests the surrounding genome in silico
+    with candidate pairs of first and second restriction enzymes, finds
+    non-blind fragment ends, and runs Primer3 to design reading and
+    non-reading primers carrying Illumina adapter tails. It then picks the
+    enzyme pair that serves the most viewpoints at once, so that several
+    viewpoints can be profiled from a single 4C template, and writes ready
+    to order primer sheets with explanations.
+License: Artistic-2.0
+Encoding: UTF-8
+Depends: R (>= 4.6.0)
+Imports:
+    BiocGenerics,
+    Biostrings,
+    BSgenome,
+    GenomicRanges,
+    IRanges,
+    methods,
+    S4Vectors,
+    Seqinfo,
+    stats,
+    utils
+Suggests:
+    BiocStyle,
+    BSgenome.Hsapiens.UCSC.hg38,
+    knitr,
+    optparse,
+    rmarkdown,
+    testthat (>= 3.0.0)
+SystemRequirements: Primer3 (>= 2.5.0), the primer3_core executable
+    (https://github.com/primer3-org/primer3)
+VignetteBuilder: knitr
+biocViews: Software, Sequencing, HiC, Preprocessing
+BugReports: https://github.com/drierlab/fourCprimeR/issues
+URL: https://github.com/drierlab/fourCprimeR
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.1

@@ -1,0 +1,8 @@
+# BuildKit reads this file for `docker build -f web_app/Dockerfile .`
+# (context = project root): send only the package source and the app.
+*
+!fourCprimeR/
+!web_app/
+fourCprimeR/.Rproj.user
+fourCprimeR/**/*.Rcheck
+web_app/*.md

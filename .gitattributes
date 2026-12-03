@@ -1,0 +1,6 @@
+# Keep Unix line endings in a Windows checkout: CRLF in the Dockerfile's
+# multi-line RUN commands breaks the build ("\r: command not found").
+* text=auto eol=lf
+*.rds binary
+# Windows batch launchers need CRLF.
+*.cmd text eol=crlf

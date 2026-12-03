@@ -1,0 +1,34 @@
+# fourCprimeR 0.99.0
+
+* Initial Bioconductor submission.
+* Designs reading and non-reading 4C-seq primers with Primer3 for several
+  viewpoints and candidate restriction enzyme pairs.
+* Primer3 defaults follow Krijger et al. (2020) for Tm (50/55/65 C) and
+  Splinter et al. (2012) for GC (30-70%) and mononucleotide runs (<= 4 nt),
+  with a maximum hairpin Tm of 40 C; all are in
+  `inst/extdata/primer3_settings.txt` and can be replaced with `settingsFile`.
+* Primer3 designs on each fragment end as the 4C circle joins it (the
+  RE2-end part, a spacer, then the RE1-end part), so the two outward primers
+  form an ordinary Primer3 pair and every Primer3 check (hairpin, self- and
+  pair dimers, 3' end stability) is made on the oligos that are ordered,
+  as in 4Cpd. Earlier development versions designed inward primers and
+  reverse-complemented them, so those checks were made on the complementary
+  sequences.
+* ROI files can be BED files (`chr`, `start`, `end`, optional `name`; 0-based
+  start), detected automatically by `readROIs()`, `prepareROIs()` and the
+  command-line script.
+* `readingPrimerAtRE1` (`"prefer"`, `"force"`, `"free"`) controls whether
+  the reading primer must end with the RE1 site; the default prefers it and
+  falls back to the 35 bp window.
+* `checkSpecificity = TRUE` (command line: `--check_specificity`) counts
+  genome-wide exact matches of every primer's 3'-end 18 nt and ranks pairs
+  that are not unique last. It is off by default because it scans the
+  whole genome.
+* With the check on, fragment ends where every primer pair includes a primer that is not
+  unique in the genome are redesigned once with every non-unique 3' end
+  excluded (Primer3 lower-case masking), and the unique pairs found are
+  added (`redesignNonUnique`, default `TRUE`).
+* Chooses the enzyme pair that serves the most viewpoints and writes primer
+  ordering instructions and an order sheet. The primers to order also cover
+  the next-best enzyme pair, as a second template (`nEnzymePairs`,
+  default 2).

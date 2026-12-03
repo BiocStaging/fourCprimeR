@@ -1,0 +1,2 @@
+EPOR_promoter	EPOR_locus:59,150-59,450
+EPOR_3prime	EPOR_locus:52,050-52,350

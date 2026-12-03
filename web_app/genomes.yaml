@@ -1,0 +1,84 @@
+# Genome builds offered by the fourCprimeR web app.
+#
+# This file is the single source of truth:
+#   * the app lists every entry. When FOURCPRIMER_GENOME_LIB names a
+#     writable R library (the Docker image: /genomes), a build whose
+#     BSgenome package is missing is shown as "not downloaded" and can be
+#     downloaded from Bioconductor in the app; otherwise only installed
+#     builds are listed;
+#   * the Dockerfile installs the `package` of every entry (GENOMES=all) or
+#     of the listed ids into the image, or none (the default).
+#
+# To add a build, add an entry with a short `id`, a `label` shown in the
+# drop-down, the BSgenome `package` name, `size_mb` (installed size, shown
+# before a download and used for the free-disk check), and optionally
+# `examples`: ROIs in the build's own sequence naming that the "Load
+# example ROIs" button fills in (the first one is also shown as the
+# coordinate-format hint). The examples are 300 bp around the main RefSeq TSS of well-known genes (UCSC ncbiRefSeqCurated
+# track) and were chosen so that, with the genome uniqueness check turned
+# on (other settings default), the best enzyme pair finds a primer pair with
+# unique 3' ends for every example ROI.
+#
+# The genome-wide 18-nt 3'-end uniqueness check searches every sequence
+# whose name has no "_" (that is, the primary chromosomes and chrM, but not
+# the *_random, chrUn_* or *_alt/_fix sequences), as in fourCprimeR itself.
+
+genomes:
+  - id: hg38
+    label: "Human hg38 (GRCh38)"
+    package: BSgenome.Hsapiens.UCSC.hg38
+    size_mb: 787
+    examples:
+      - {name: MYC_promoter, coordinates: "chr8:127,735,284-127,735,584"}  # NM_001354870.1 TSS chr8:127,735,434
+      - {name: GAPDH_promoter, coordinates: "chr12:6,534,367-6,534,667"}  # NM_001289745.3 TSS chr12:6,534,517
+      - {name: SOX2_promoter, coordinates: "chr3:181,711,775-181,712,075"}  # NM_003106.4 TSS chr3:181,711,925
+  - id: hs1
+    label: "Human hs1 (T2T-CHM13 v2.0)"
+    package: BSgenome.Hsapiens.UCSC.hs1
+    size_mb: 744
+    examples:
+      - {name: MYC_promoter, coordinates: "chr8:128,862,738-128,863,038"}  # NM_001354870.1 TSS chr8:128,862,888
+      - {name: GAPDH_promoter, coordinates: "chr12:6,544,723-6,545,023"}  # NM_001289745.3 TSS chr12:6,544,873
+      - {name: SOX2_promoter, coordinates: "chr3:184,516,351-184,516,651"}  # NM_003106.4 TSS chr3:184,516,501
+  - id: mm39
+    label: "Mouse mm39 (GRCm39)"
+    package: BSgenome.Mmusculus.UCSC.mm39
+    size_mb: 666
+    examples:
+      - {name: Myc_promoter, coordinates: "chr15:61,857,040-61,857,340"}  # NM_001177352.1 TSS chr15:61,857,190
+      - {name: Actb_promoter, coordinates: "chr5:142,892,359-142,892,659"}  # NM_007393.5 TSS chr5:142,892,509
+      - {name: Sox2_promoter, coordinates: "chr3:34,703,994-34,704,294"}  # NM_011443.4 TSS chr3:34,704,144
+  - id: rn7
+    label: "Rat rn7 (mRatBN7.2)"
+    package: BSgenome.Rnorvegicus.UCSC.rn7
+    size_mb: 645
+    examples:
+      - {name: Myc_promoter, coordinates: "chr7:93,593,555-93,593,855"}  # NM_012603.2 TSS chr7:93,593,705
+      - {name: Actb_promoter, coordinates: "chr12:11,662,962-11,663,262"}  # NM_031144.3 TSS chr12:11,663,112
+      - {name: Gapdh_promoter, coordinates: "chr4:157,966,083-157,966,383"}  # NM_017008.4 TSS chr4:157,966,233
+      - {name: Sox2_promoter, coordinates: "chr2:117,536,779-117,537,079"}  # NM_001109181.1 TSS chr2:117,536,929
+  - id: danRer11
+    label: "Zebrafish danRer11 (GRCz11)"
+    package: BSgenome.Drerio.UCSC.danRer11
+    size_mb: 401
+    examples:
+      - {name: actb1_promoter, coordinates: "chr1:8,652,482-8,652,782"}  # NM_131031.1 TSS chr1:8,652,632
+      - {name: gapdh_promoter, coordinates: "chr16:17,197,451-17,197,751"}  # NM_001115114.1 TSS chr16:17,197,601
+      - {name: myca_promoter, coordinates: "chr24:10,413,358-10,413,658"}  # NM_131412.1 TSS chr24:10,413,508
+  - id: dm6
+    label: "Fly dm6 (BDGP6)"
+    package: BSgenome.Dmelanogaster.UCSC.dm6
+    size_mb: 34
+    examples:
+      - {name: Act5C_promoter, coordinates: "chrX:5,900,711-5,901,011"}  # NM_001014725.2 TSS chrX:5,900,861
+      - {name: hh_promoter, coordinates: "chr3R:23,141,756-23,142,056"}  # NM_001038976.1 TSS chr3R:23,141,906
+      - {name: dpp_promoter, coordinates: "chr2L:2,428,222-2,428,522"}  # NM_057963.5 TSS chr2L:2,428,372
+  - id: ce11
+    label: "Worm ce11 (WBcel235)"
+    package: BSgenome.Celegans.UCSC.ce11
+    size_mb: 24
+    examples:
+      - {name: unc-54_promoter, coordinates: "chrI:14,863,423-14,863,723"}  # NM_061195.6 TSS chrI:14,863,573
+      - {name: myo-3_promoter, coordinates: "chrV:12,234,193-12,234,493"}  # NM_073664.6 TSS chrV:12,234,343
+      - {name: myo-2_promoter, coordinates: "chrX:12,467,911-12,468,211"}  # NM_077691.5 TSS chrX:12,468,061
+      - {name: act-1_promoter, coordinates: "chrV:11,079,017-11,079,317"}  # NM_073418.8 TSS chrV:11,079,167

@@ -1,0 +1,228 @@
+---
+title: "Designing multi-viewpoint 4C-seq experiments with fourCprimeR"
+author: "Yotam Drier"
+date: "`r Sys.Date()`"
+output:
+    BiocStyle::html_document:
+        toc: true
+vignette: >
+    %\VignetteIndexEntry{Designing multi-viewpoint 4C-seq experiments}
+    %\VignetteEngine{knitr::rmarkdown}
+    %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+# Introduction
+
+4C-seq (circular chromosome conformation capture followed by sequencing)
+measures how one genomic *viewpoint* contacts the rest of the genome. The
+4C template is made by digesting cross-linked chromatin with a first
+restriction enzyme (RE1), ligating, digesting with a second enzyme (RE2) and
+ligating again. The viewpoint is then amplified by inverse PCR with two
+primers on the viewpoint fragment:
+
+* the **reading primer**, next to the RE1 site, which carries the Illumina
+    Read 1 adapter tail, so that every read starts with the viewpoint and
+    continues through RE1 into the captured fragment;
+* the **non-reading primer**, next to the RE2 site, which carries the
+    Illumina Read 2 adapter tail.
+
+Because the 4C template depends on the enzymes, profiling several viewpoints
+from a single template requires an enzyme pair that gives a good viewpoint
+fragment for every region of interest (ROI). **fourCprimeR** digests the
+genome around each ROI in silico with several candidate enzyme pairs, designs
+primers with [Primer3](https://github.com/primer3-org/primer3), picks the
+enzyme pair that serves most ROIs and writes a ready-to-order primer list.
+
+# Installation
+
+```{r install, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+BiocManager::install("fourCprimeR")
+```
+
+fourCprimeR calls the `primer3_core` executable (Primer3 >= 2.5.0), which
+must be installed separately (for example with `brew install primer3`,
+`conda install -c bioconda primer3` or `apt install primer3`). It is found on
+the `PATH`, through the `PRIMER3_CORE` environment variable or the
+`fourCprimeR.primer3` option.
+
+```{r load}
+library(fourCprimeR)
+findPrimer3()
+```
+
+# Input
+
+ROIs are given as a tab-separated file with the ROI name, its coordinates and
+optionally the distance (bp) around the ROI in which the viewpoint fragment
+may lie:
+
+```{r rois}
+roiFile <- system.file("extdata", "example_ROIs.txt", package = "fourCprimeR")
+readROIs(roiFile)
+```
+
+A BED file (`chr`, `start`, `end` and optionally `name`, with BED's 0-based
+start) works as well; it is recognised from its columns, and every ROI then
+uses the `distanceTolerated` argument:
+
+```{r rois-bed}
+bed <- tempfile(fileext = ".bed")
+writeLines(c("EPOR_locus\t59149\t59450\tEPOR_promoter",
+    "EPOR_locus\t52049\t52350\tEPOR_3prime"), bed)
+readROIs(bed)   # the same two ROIs as example_ROIs.txt
+```
+
+The genome can be a `BSgenome` object or package name (for example `"hg38"`
+for *BSgenome.Hsapiens.UCSC.hg38*), a `DNAStringSet` or a FASTA file. To keep
+this vignette small we use a 120 kb FASTA of the human *EPOR* locus
+(hg38 chr19:11,325,001-11,445,000); the coordinates above refer to it. The two
+ROIs are the *EPOR* promoter and the gene's 3' end.
+
+```{r genome}
+genome <- system.file("extdata", "EPOR_locus.fa.gz", package = "fourCprimeR")
+defaultEnzymePairs()
+```
+
+# Fragment ends
+
+`findFragmentEnds()` returns, for every ROI and enzyme pair, the non-blind
+fragment ends (RE1 site to the nearest RE2 site) near the ROI, ordered by
+distance to the ROI.
+
+```{r fragments}
+fe <- findFragmentEnds(roiFile, genome, defaultEnzymePairs(),
+    minFragWidth = 200, distanceTolerated = 1000, verbose = FALSE)
+table(fe$ROI, fe$RE_pair)
+```
+
+# Primer design
+
+`design4CPrimers()` runs the whole workflow, including Primer3. When Primer3
+is not available (for example on a build machine) we load the precomputed
+result shipped with the package instead.
+
+```{r design}
+if (nzchar(findPrimer3())) {
+    res <- design4CPrimers(roiFile, genome, distanceReading = 35,
+        distanceNonreading = 50, tmRange = c(50, 55, 65),
+        checkSpecificity = TRUE, verbose = FALSE)
+} else {
+    res <- readRDS(system.file("extdata", "example_result.rds",
+        package = "fourCprimeR"))
+}
+head(res$primers[, c("primer_name", "READING_PRIMER_SEQUENCE",
+    "NONREADING_PRIMER_SEQUENCE", "PRIMER_PAIR_PENALTY")])
+res$enzymePairSummary
+res$sharedEnzymePairs
+```
+
+## Where the reading primer ends
+
+Classic 4C designs make the reading primer end with the complete RE1 site,
+so read 1 goes straight from the primer into the captured fragment. Fixing
+the primer's 3' end leaves Primer3 little room to meet the Tm and dimer
+constraints, and RE1 sites such as GATC are palindromic, so primers ending in
+them can pair with each other at their 3' ends. With today's read lengths
+(often 100-150 nt) a reading primer that ends a few nucleotides before RE1
+costs little capture sequence. `readingPrimerAtRE1` controls this:
+
+* `"prefer"` (default): end at RE1 where Primer3 finds an acceptable pair,
+    otherwise use the `distanceReading` window;
+* `"force"`: always end at RE1 (fragment ends without such a primer are
+    dropped), useful for short reads;
+* `"free"`: anywhere in the window.
+
+```{r modes}
+if (nzchar(findPrimer3())) {
+    modes <- c("force", "prefer", "free")
+    covered <- vapply(modes, function(m) length(unique(designPrimers(fe,
+        readingPrimerAtRE1 = m, verbose = FALSE)$fe_name)), integer(1))
+    covered
+}
+table(res$primers$reading_primer_mode)
+```
+
+## Genome-wide uniqueness
+
+Primer3 checks each primer only against its own fragment end. A primer whose
+3' end also occurs elsewhere in the genome can prime off-target products, so
+`design4CPrimers(checkSpecificity = TRUE)` counts, for every primer, the exact
+matches of its 3'-end 18 nt on both strands of the genome
+(`checkPrimerSpecificity()`). The check is off by default because it
+scans the whole genome; the run above turns it on.
+Pairs whose primers are not unique are
+kept but ranked last; `uniqueOnly = TRUE` drops them. Where every pair on a
+fragment end includes a non-unique primer, `design4CPrimers()` runs Primer3
+once more on that fragment end with every non-unique 3' end excluded: it
+counts all 18-mers a primer could end with in the two windows and lets
+Primer3 end primers only on unique ones (`redesignNonUnique = TRUE`, the
+default). The unique pairs found are added after the existing ones and
+marked in `unique_retry_round`. Sequences with an
+underscore in their name (alternative haplotypes, unplaced and patch
+sequences) are skipped, because they repeat parts of the main chromosomes. On
+a full human genome the check takes a minute or two; here the genome is a
+single 120 kb locus, so uniqueness is only within that locus.
+
+```{r specificity}
+table(res$primers$primer_pair_unique)
+head(res$primers[, c("primer_name", "READING_PRIMER_genome_hits",
+    "NONREADING_PRIMER_genome_hits")])
+```
+
+# Choosing primers to order
+
+`selectPrimersToOrder()` chooses one enzyme pair and, for every ROI, the
+primer pair on the fragment end closest to the ROI, preferring pairs unique
+in the genome. Enzyme pairs are ranked by the number of ROIs covered with
+unique primer pairs, then by the number of ROIs covered, the total
+viewpoint-to-ROI distance and the total Primer3 penalty. It also picks the
+primers for the next-best enzyme pair (`nEnzymePairs = 2`, the default), a
+second template to fall back on if the first enzyme pair fails.
+
+```{r select}
+sel <- selectPrimersToOrder(res)
+sel$ranking
+sel$selected[, c("ROI_name", "READING_PRIMER_SEQUENCE_WITH_OVERHANG",
+    "NONREADING_PRIMER_SEQUENCE_WITH_OVERHANG")]
+sel$additional[[1]]$enzymePair
+```
+
+`writeOrderingFiles()` writes a text file explaining exactly which oligos to
+order and a tab-separated order sheet:
+
+```{r ordering}
+txt <- tempfile(fileext = ".txt")
+sheet <- writeOrderingFiles(sel, txt, tempfile(fileext = ".tsv"),
+    res$parameters)
+sheet
+lines <- readLines(txt)
+first <- grep("PRIMERS TO ORDER", lines)
+cat(lines[first + 0:18], sep = "\n")
+```
+
+`writeResults()` writes all outputs at once: an RDS file of the result, BED
+files of primers and fragment ends, and the ordering files.
+
+# Command line
+
+A command-line script is installed with the package:
+
+```{r script}
+system.file("scripts", "run_fourCprimeR.R", package = "fourCprimeR")
+```
+
+```{bash, eval = FALSE}
+Rscript run_fourCprimeR.R -f rois.txt -g hg38 --output_prefix my4C
+```
+
+# Session information
+
+```{r session}
+sessionInfo()
+```
