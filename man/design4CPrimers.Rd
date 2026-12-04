@@ -57,6 +57,15 @@ with the package.}
 
 \item{tails}{Adapter tails, see \code{\link[=adapterTails]{adapterTails()}}.}
 
+\item{readingPrimerAtRE1}{Where the reading primer may end. \code{"force"}:
+its 3' end must include the whole RE1 site, so reads go straight from
+the primer into the captured fragment (the classic design; best for
+short reads). \code{"free"}: it may end anywhere within \code{distanceReading}
+nt of RE1, which gives Primer3 more freedom to meet the Tm and
+dimer constraints at the cost of up to \code{distanceReading} nt of each
+read. \code{"prefer"} (default): force where Primer3 finds an acceptable
+pair, otherwise fall back to the window.}
+
 \item{checkSpecificity}{Logical; count genome-wide matches of every
 primer's 3' end with \code{\link[=checkPrimerSpecificity]{checkPrimerSpecificity()}} (default \code{FALSE}).
 When \code{TRUE}, primer pairs that are not unique are kept but ranked
@@ -80,15 +89,6 @@ counted in the genome, and Primer3 may not end a primer on those that
 occur more than once. Unique pairs found this way are added after the
 fragment end's existing pairs, with \code{unique_retry_round} = 1. Used
 only with \code{checkSpecificity = TRUE}.}
-
-\item{readingPrimerAtRE1}{Where the reading primer may end. \code{"force"}:
-its 3' end must include the whole RE1 site, so reads go straight from
-the primer into the captured fragment (the classic design; best for
-short reads). \code{"free"}: it may end anywhere within \code{distanceReading}
-nt of RE1, which gives Primer3 more freedom to meet the Tm and
-dimer constraints at the cost of up to \code{distanceReading} nt of each
-read. \code{"prefer"} (default): force where Primer3 finds an acceptable
-pair, otherwise fall back to the window.}
 
 \item{verbose}{Logical; print progress messages.}
 }

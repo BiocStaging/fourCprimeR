@@ -48,7 +48,7 @@ BED columns (score, strand, ...) are ignored, as are \code{track} and
 \code{browser} lines. ROIs without a name are named \code{chr:start-end}
 (1-based). Every ROI then uses \code{distanceTolerated}.
 }
-Empty lines and lines starting with \code{#} are skipped in both formats.
+Empty lines and lines starting with \verb{#} are skipped in both formats.
 }
 \examples{
 roiFile <- system.file("extdata", "example_ROIs.txt",

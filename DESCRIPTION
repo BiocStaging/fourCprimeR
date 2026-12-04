@@ -43,4 +43,4 @@ BugReports: https://github.com/drierlab/fourCprimeR/issues
 URL: https://github.com/drierlab/fourCprimeR
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

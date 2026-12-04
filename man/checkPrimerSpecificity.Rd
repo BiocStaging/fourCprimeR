@@ -60,4 +60,5 @@ g <- Biostrings::DNAStringSet(c(chr1 = paste0("ACGTTGCAAGGCTTAGCCATGA",
 p <- data.frame(READING_PRIMER_SEQUENCE = "ACGTTGCAAGGCTTAGCCATGA",
     NONREADING_PRIMER_SEQUENCE = "AAAAAAAAAATCATGGCTAAG")
 checkPrimerSpecificity(p, g)
+
 }
