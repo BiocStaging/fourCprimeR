@@ -6,6 +6,96 @@ upload regions of interest (viewpoints), choose a genome build, and get
 ranking, and ready-to-order oligo files (main enzyme pair plus second
 choice), without installing R.
 
+## Quick start: run the app on your computer
+
+Everything the app needs (R, Primer3, fourCprimeR) is inside a Docker
+image, and the app downloads the genome builds you choose. You install only
+Docker. This works on Windows 10/11, macOS (Intel or Apple Silicon) and
+Linux.
+
+**1. Install Docker Desktop.** Download it from
+<https://www.docker.com/products/docker-desktop/>, install it and start it.
+Wait until Docker Desktop says it is running.
+* Windows: choose the **WSL 2** backend when asked (the default). The PC
+  needs virtualization turned on in the BIOS, as most PCs have it.
+* Give Docker at least 4 GB of memory (Docker Desktop → Settings →
+  Resources) if you will use the uniqueness check on human or mouse.
+* Disk: about 2.5 GB for the app, plus 0.02–0.8 GB per genome build.
+
+**2. Download this repository.** On the repository's GitHub page click
+the green **Code** button → **Download ZIP**, and unzip it anywhere (or
+`git clone` it). The app's files are in the `web_app` folder. Keep them
+together: each double-click file runs the script next to it.
+
+**3. Start the app.** In the `web_app` folder, double-click:
+* **Windows:** `run_fourcprimer.cmd`. If Windows SmartScreen warns about
+  a downloaded file, click *More info* → *Run anyway*.
+* **macOS:** `run_fourcprimer.command`. The first time, macOS may refuse a
+  downloaded script: right-click it → *Open* → *Open*. If it says the file
+  is not executable, open Terminal and run `chmod +x` on
+  `run_fourcprimer.command`, `run_fourcprimer.sh` and
+  `stop_fourcprimer.command` (drag them onto the Terminal window to type
+  their paths).
+* **Linux:** run `./run_fourcprimer.sh` in a terminal.
+
+A window shows the progress. The first start downloads the app image
+(about 520 MB); later starts download only what changed. When the app is
+ready, it opens in your browser at <http://localhost:7860>. If the window
+reports that the image cannot be downloaded, see step 6.
+
+**4. Use the app.** Choose a genome build. The first time you use a build,
+click its **Download** button (once per build: genomes are kept in the
+Docker volume `fourcprimer-genomes` and survive restarts and updates).
+Then paste your regions of interest, or click **Load example ROIs**, and
+click **Design primers**.
+
+**5. Stop the app.** Double-click `stop_fourcprimer.cmd` (Windows) or
+`stop_fourcprimer.command` (macOS), run `./run_fourcprimer.sh --stop`
+(Linux), or stop the container `fourcprimer` in Docker Desktop. To start
+again, repeat step 3.
+
+**6. If the image cannot be downloaded, build it yourself.** The published
+image is `ghcr.io/drierlab/fourcprimer-web`. If the start window says it
+"could not get" it (for example "denied", while the repository is not
+public), build the image on your computer from the downloaded repository:
+* **Windows:** double-click `build_image.cmd` in the `web_app` folder.
+* **macOS / Linux:** in a terminal, in the unzipped repository folder,
+  run `bash web_app/build_image.sh`.
+
+The build downloads R and Bioconductor packages and needs an internet
+connection. It makes an image named `fourcprimer-web`. Then go back to
+step 3: when the published image cannot be downloaded, the start scripts
+use `fourcprimer-web` instead.
+
+**Updating.** The start scripts download a newer published image by
+themselves. If you built the image yourself, download the repository again
+(or `git pull`) and repeat step 6. Your downloaded genomes are kept either
+way.
+
+**Removing.** Stop the app, then remove the genomes with
+`docker volume rm fourcprimer-genomes` and the image in Docker Desktop
+(Images), or uninstall Docker Desktop.
+
+### Start-script options
+
+From a terminal, the start scripts and launchers take options:
+`-p 8080` / `-Port 8080` for another port, `--no-pull` /
+`-NoPull` to skip the update check, and `--image NAME` / `-Image NAME` to
+run another image. If the published image cannot be pulled and is not on
+the computer, the scripts use a locally built image named
+`fourcprimer-web` (the name `build_image` gives it), so a
+double-click also works for a local build. Without the scripts:
+
+```bash
+docker run -d --name fourcprimer -p 7860:7860 -v fourcprimer-genomes:/genomes ghcr.io/drierlab/fourcprimer-web:latest
+```
+
+See the downloaded genomes with `docker volume inspect fourcprimer-genomes`
+and remove them all with `docker volume rm fourcprimer-genomes` (after
+stopping the app).
+
+## Files
+
 ```
 web_app/
 ├── app.R           UI and server
@@ -18,7 +108,8 @@ web_app/
 ├── run_fourcprimer.ps1  start the container (Windows PowerShell)
 ├── run_fourcprimer.cmd, stop_fourcprimer.cmd          double-click (Windows)
 ├── run_fourcprimer.command, stop_fourcprimer.command  double-click (macOS)
-├── build_image.sh  build the image locally from this repository
+├── build_image.sh  build the image locally from this repository (macOS, Linux)
+├── build_image.ps1, build_image.cmd  the same for Windows (.cmd: double-click)
 ├── tests/smoke_test.R              checks an installed app or image
 └── README.md
 ```
@@ -115,6 +206,15 @@ To enable in-app genome downloads, also set `FOURCPRIMER_GENOME_LIB` to a
 folder for them (it is put first on the R library path; BiocManager must
 be installed).
 
+Several app processes may share the genome folder (e.g. one ShinyProxy
+container per user on one volume). While a build is installed, the
+installing process holds `<folder>/.install-<package>.lock` and touches it
+every 10 s; other processes show "being downloaded by another user" and
+pick the genome up when it is done. If the installing process dies (its
+container is removed when the user leaves), the lock goes stale after 60 s
+and the next download takes it over, removing R's leftover
+`00LOCK-<package>` folder.
+
 ## Docker
 
 The Dockerfile needs a build context with the package in `fourCprimeR/`
@@ -168,71 +268,6 @@ check peaked at 3.2 GB for the whole container (Docker on Apple Silicon);
 without the check, runs need far less. Allow about 1 GB for
 the app plus 2–4 GB per concurrent run: with the default
 `FOURCPRIMER_MAX_JOBS=2`, give the container 8 GB or more.
-
-## Run it on your own computer (Windows, macOS, Linux)
-
-R, Primer3 and fourCprimeR are inside the Docker image, and the app
-downloads the genome builds you choose, so nothing else needs to be
-installed.
-
-1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-   (Windows 10/11, or macOS on Intel or Apple Silicon) and start it. On
-   Windows it sets up WSL2; virtualization must be enabled in the BIOS
-   (it is on most PCs). Podman Desktop or Rancher Desktop work too.
-   Allow Docker at least 4 GB of memory (Settings → Resources) if you
-   use the uniqueness check on mammalian genomes. Disk: about 2.5 GB for the
-   image plus the genomes you download (under 1 GB each).
-2. Get the launch scripts from the `web_app/` folder (keep them together
-   in one folder) and **double-click**:
-   * **Windows:** `run_fourcprimer.cmd` (it runs `run_fourcprimer.ps1`,
-     which must be next to it). If Windows SmartScreen warns about a
-     downloaded file, choose *More info → Run anyway*, or first tick
-     *Unblock* in the file's Properties.
-   * **macOS:** `run_fourcprimer.command` (it runs `run_fourcprimer.sh`).
-     The first time, macOS may refuse a downloaded script: right-click
-     it → *Open* → *Open*. If it says the file is not executable, run
-     `chmod +x run_fourcprimer.command run_fourcprimer.sh` once in Terminal.
-
-   A terminal window shows the progress and stays open until you press a
-   key. From a terminal instead:
-
-   ```bash
-   ./run_fourcprimer.sh
-   ```
-
-   On Windows, in PowerShell:
-
-   ```bash
-   powershell -ExecutionPolicy Bypass -File .\run_fourcprimer.ps1
-   ```
-
-   The script checks that Docker is running, pulls the latest image (the
-   first time takes a few minutes; later only changes are downloaded),
-   starts the container in the background with the named volume
-   `fourcprimer-genomes` mounted at `/genomes`, waits until the app
-   answers, and opens <http://localhost:7860>. The same image name works on
-   Intel/AMD and ARM machines (Apple Silicon Macs run natively).
-3. In the app, choose a genome build; the first time, click **Download**
-   (once per build; it stays in the volume).
-4. Stop the app by double-clicking `stop_fourcprimer.cmd` (Windows) or
-   `stop_fourcprimer.command` (macOS), with `./run_fourcprimer.sh --stop`
-   (`-Stop` for the `.ps1`), or in Docker Desktop.
-
-Options (for the scripts and the start launchers, from a terminal):
-`-p 8080` / `-Port 8080` for another port, `--no-pull` /
-`-NoPull` to skip the update check, and `--image NAME` / `-Image NAME` to
-run another image. If the published image cannot be pulled and is not on
-the computer, the scripts use a locally built image named
-`fourcprimer-web` (the name in the build command above), so a
-double-click also works for a local build. Without the scripts:
-
-```bash
-docker run -d --name fourcprimer -p 7860:7860 -v fourcprimer-genomes:/genomes ghcr.io/drierlab/fourcprimer-web:latest
-```
-
-See the downloaded genomes with `docker volume inspect fourcprimer-genomes`
-and remove them all with `docker volume rm fourcprimer-genomes` (after
-stopping the app).
 
 ## Publishing the image with GitHub Actions
 
@@ -329,7 +364,13 @@ downloaded from Bioconductor during the build.
   `container-image: fourcprimer-web` and `port: 7860` (ShinyProxy maps it),
   `container-memory-limit: 8g`, and mount one shared volume for all users'
   containers at `/genomes` (`container-volumes: ["fourcprimer-genomes:/genomes"]`)
-  or use an image built with `GENOMES=all`.
+  or use an image built with `GENOMES=all`. Downloads into the shared volume
+  are safe across containers (see the lock described under "Run
+  locally"); mount it read-only (`fourcprimer-genomes:/genomes:ro`) to offer
+  only the genomes already in it, without Download buttons. As every user
+  gets a container, `FOURCPRIMER_MAX_JOBS=1` (`container-env`) is enough.
+  On Kubernetes the shared volume needs a ReadWriteMany claim, and the pod
+  `fsGroup: 1000` (via `kubernetes-pod-patches`) so uid 1000 can write it.
 * **Shiny Server**: install the R packages, Primer3 and BSgenome packages
   on the server and copy `web_app/` into the site directory (e.g.
   `/srv/shiny-server/fourcprimer/`). Set the `FOURCPRIMER_*` variables in

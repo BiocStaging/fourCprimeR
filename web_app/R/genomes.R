@@ -83,13 +83,78 @@ freeSpaceMB <- function(path) {
     suppressWarnings(as.numeric(f[4]) / 1024)
 }
 
+## Install locks --------------------------------------------------------
+##
+## Several app processes can share one genome folder (ShinyProxy starts a
+## container per user, all mounting the same volume), so the "one download
+## at a time" rule of a single process is not enough. While installGenome()
+## runs it holds a lock directory <lib>/.install-<pkg>.lock whose "info"
+## file is touched every 10 s. A lock not touched for INSTALL_LOCK_STALE
+## seconds belongs to a process that died (e.g. its container was removed
+## when the user left) and is taken over, together with R's own
+## 00LOCK-<pkg> folder that such a process leaves behind.
+
+INSTALL_LOCK_STALE <- 60
+
+installLockDir <- function(lib, pkg) file.path(lib, paste0(".install-", pkg, ".lock"))
+
+## NULL if nobody is installing `pkg` into `lib`, else list(started, age)
+## (age: seconds since the holder last showed it is alive).
+installLockStatus <- function(lib, pkg) {
+    if (!nzchar(lib)) return(NULL)
+    d <- installLockDir(lib, pkg)
+    if (!dir.exists(d)) return(NULL)
+    info <- file.path(d, "info")
+    mt <- file.mtime(if (file.exists(info)) info else d)
+    age <- as.numeric(difftime(Sys.time(), mt, units = "secs"))
+    if (is.na(age) || age > INSTALL_LOCK_STALE) return(NULL)
+    started <- tryCatch(as.POSIXct(readLines(info, n = 1, warn = FALSE)),
+        error = function(e) mt)
+    list(started = started, age = age)
+}
+
 ## Install one BSgenome package into `lib`. Self-contained, so it can run in
 ## a callr background process (prints "[step]" progress lines). Returns the
 ## installed version; stops with a readable message on failure.
-installGenome <- function(pkg, lib, sizeMB = NA) {
+installGenome <- function(pkg, lib, sizeMB = NA, staleAfter = 60) {
     step <- function(...) message("[step] ", ...)
     if (!dir.exists(lib) || file.access(lib, 2) != 0)
         stop("The genome folder ", lib, " is missing or not writable.")
+
+    ## Take the shared install lock (see installLockStatus() in genomes.R).
+    lock <- file.path(lib, paste0(".install-", pkg, ".lock"))
+    info <- file.path(lock, "info")
+    if (!dir.create(lock, showWarnings = FALSE)) {
+        mt <- file.mtime(if (file.exists(info)) info else lock)
+        age <- as.numeric(difftime(Sys.time(), mt, units = "secs"))
+        if (!is.na(age) && age <= staleAfter)
+            stop(pkg, " is already being downloaded by another user of ",
+                "this server. It can be used as soon as that download ",
+                "is done.")
+        step("Removing a lock left by an interrupted download ...")
+        unlink(lock, recursive = TRUE)
+        if (!dir.create(lock, showWarnings = FALSE))
+            stop(pkg, " is already being downloaded by another user of ",
+                "this server. It can be used as soon as that download ",
+                "is done.")
+    }
+    writeLines(c(format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
+        Sys.info()[["nodename"]], Sys.getpid()), info)
+    on.exit(unlink(lock, recursive = TRUE), add = TRUE)
+    ## heartbeat: touch the lock every 10 s while this R process lives
+    system2("sh", c("-c", shQuote(sprintf(paste(
+        "while kill -0 %d 2>/dev/null && [ -d %s ];",
+        "do touch -c %s; sleep 10; done"),
+        Sys.getpid(), shQuote(lock), shQuote(info)))),
+        wait = FALSE, stdout = FALSE, stderr = FALSE)
+    ## R's own lock, left behind if an earlier install was killed. Safe to
+    ## remove: we hold the install lock, so no one else is installing pkg.
+    stale <- file.path(lib, paste0("00LOCK-", pkg))
+    if (dir.exists(stale)) {
+        step("Removing files left by an interrupted install ...")
+        unlink(stale, recursive = TRUE)
+    }
+
     out <- tryCatch(suppressWarnings(system2("df", c("-Pk", shQuote(lib)),
         stdout = TRUE, stderr = FALSE)), error = function(e) character(0))
     freeMB <- if (length(out) >= 2) suppressWarnings(as.numeric(strsplit(

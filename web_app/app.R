@@ -150,6 +150,15 @@ server <- function(input, output, session) {
         updateSelectInput(session, "genome", choices = genomeChoices(gtab()),
             selected = input$genome)
     })
+    ## A genome can also appear because another app process sharing the
+    ## genome folder (another user's ShinyProxy container) installed it.
+    observe({
+        if (!CAN_DOWNLOAD) return()
+        invalidateLater(5000)
+        avail <- vapply(genomes$package, isInstalled, TRUE)
+        if (!identical(unname(avail), unname(isolate(gtab()$available))))
+            genomeVersion(isolate(genomeVersion()) + 1L)
+    })
 
     output$primer3Warning <- renderUI({
         tab <- gtab()
@@ -187,6 +196,20 @@ server <- function(input, output, session) {
         if (!g$available) {
             if (!CAN_DOWNLOAD) return(div(class = "alert alert-danger small p-2",
                 g$package, " is not installed on this server."))
+            other <- if (is.null(ins) || !identical(ins$id, g$id))
+                installLockStatus(GENOME_LIB, g$package)
+            if (!is.null(other)) {
+                invalidateLater(3000)
+                el <- as.numeric(difftime(Sys.time(), other$started,
+                    units = "mins"))
+                return(div(class = "alert alert-info small p-2 mb-2",
+                    span(class = "spinner-border spinner-border-sm me-2"),
+                    sprintf(paste("%s is being downloaded by another user",
+                        "of this server (started %s). It can be used as soon",
+                        "as that download is done."), g$id,
+                        if (is.na(el) || el < 1) "just now"
+                        else sprintf("%.0f min ago", el))))
+            }
             if (!is.null(ins)) {
                 invalidateLater(1000)
                 el <- as.numeric(difftime(Sys.time(), ins$start, units = "secs"))
@@ -225,18 +248,21 @@ server <- function(input, output, session) {
                     input$genome), class = "btn-outline-secondary btn-sm w-100 mb-2"))
     })
 
-    ## Start a genome download (one at a time for the whole server).
+    ## Start a genome download (one at a time per app process; the lock in
+    ## installGenome() also stops two processes installing the same build).
     observeEvent(input$downloadGenome, {
         if (!CAN_DOWNLOAD || !is.null(installing())) return()
         g <- genomes[genomes$id == input$genome, ]
-        if (nrow(g) != 1 || isInstalled(g$package)) {
+        if (nrow(g) != 1 || isInstalled(g$package) ||
+                !is.null(installLockStatus(GENOME_LIB, g$package))) {
             genomeVersion(genomeVersion() + 1L)
             return()
         }
         lastInstall(NULL)
         log <- file.path(tempdir(), paste0("install_", g$id, ".log"))
         proc <- callr::r_bg(installGenome,
-            args = list(pkg = g$package, lib = GENOME_LIB, sizeMB = g$size_mb),
+            args = list(pkg = g$package, lib = GENOME_LIB, sizeMB = g$size_mb,
+                staleAfter = INSTALL_LOCK_STALE),
             stdout = log, stderr = "2>&1", supervise = TRUE, package = FALSE)
         installing(list(id = g$id, package = g$package, proc = proc,
             log = log, start = Sys.time()))

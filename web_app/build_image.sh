@@ -10,6 +10,16 @@
 # other, as in the GitHub workflow; this script assembles one in a
 # temporary folder.
 set -euo pipefail
+if ! command -v docker >/dev/null 2>&1; then
+    echo "Docker is not installed. Install Docker Desktop from" >&2
+    echo "https://www.docker.com/products/docker-desktop/ and run this again." >&2
+    exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+    echo "Docker is installed but not running. Start Docker Desktop, wait" >&2
+    echo "until it says it is running, and run this again." >&2
+    exit 1
+fi
 repo=$(cd "$(dirname "$0")/.." && pwd)
 ctx=$(mktemp -d)
 trap 'rm -rf "$ctx"' EXIT

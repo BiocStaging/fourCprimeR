@@ -38,16 +38,22 @@ settings as options (`Rscript run_fourCprimeR.R --help`).
 ## Web app
 
 [`web_app/`](web_app) is a Shiny front end that runs the same design in a
-browser, without installing R. It is distributed as a Docker image for
-Intel/AMD and ARM computers:
+browser, without installing R. It runs in Docker on Windows, macOS and
+Linux (Intel/AMD and ARM):
 
-```bash
-docker run -d --name fourcprimer -p 7860:7860 -v fourcprimer-genomes:/genomes ghcr.io/drierlab/fourcprimer-web:latest
-```
+1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. Download this repository (**Code** → **Download ZIP**) and unzip it.
+3. In the `web_app` folder, double-click `run_fourcprimer.cmd` (Windows)
+   or `run_fourcprimer.command` (macOS), or run `./run_fourcprimer.sh`
+   (Linux). The app opens in your browser at <http://localhost:7860>.
+4. Choose a genome build and click its **Download** button the first
+   time; genomes are kept between runs.
 
-then open <http://localhost:7860>. Double-click start scripts for Windows
-and macOS, the genome builds offered and server deployment are described in
-[`web_app/README.md`](web_app/README.md).
+If the app image cannot be downloaded, build it yourself with
+`web_app/build_image.cmd` (Windows) or `bash web_app/build_image.sh`.
+Step-by-step instructions, stopping and updating the app, and server
+deployment (Hugging Face, ShinyProxy) are in
+[`web_app/README.md`](web_app/README.md#quick-start-run-the-app-on-your-computer).
 
 ## Repository layout
 
