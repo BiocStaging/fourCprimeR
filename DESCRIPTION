@@ -3,8 +3,11 @@ Type: Package
 Title: Design primers and choose restriction enzymes for multi-viewpoint 4C-seq
 Version: 0.99.0
 Authors@R: c(
+    person("Ameen", "Haj-Yahia", role = "aut",
+        comment = c(ORCID = "0009-0008-6715-6997")),
     person("Yotam", "Drier", role = c("aut", "cre"),
-        email = "yotam.drier@mail.huji.ac.il"))
+        email = "yotam.drier@mail.huji.ac.il",
+        comment = c(ORCID = "0000-0003-1725-2995")))
 Description: Designs inverse-PCR primers for 4C-seq (circular chromosome
     conformation capture followed by sequencing) experiments. For each
     region of interest the package digests the surrounding genome in silico

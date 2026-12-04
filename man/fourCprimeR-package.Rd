@@ -25,11 +25,12 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Yotam Drier \email{yotam.drier@mail.huji.ac.il}
+\strong{Maintainer}: Yotam Drier \email{yotam.drier@mail.huji.ac.il} (\href{https://orcid.org/0000-0003-1725-2995}{ORCID})
 
 Authors:
 \itemize{
-  \item Yotam Drier \email{yotam.drier@mail.huji.ac.il}
+  \item Yotam Drier \email{yotam.drier@mail.huji.ac.il} (\href{https://orcid.org/0000-0003-1725-2995}{ORCID})
+  \item Ameen Haj-Yahia (\href{https://orcid.org/0009-0008-6715-6997}{ORCID})
 }
 
 }
