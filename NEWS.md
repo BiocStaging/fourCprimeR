@@ -19,6 +19,9 @@
   BamHI, XbaI) as well as recognition sequences, and names a pair after its
   two cutters when `name` is omitted. The command-line script and the web app
   take names too.
+  An enzyme-pair table passed to `design4CPrimers()` or `--enzyme_pairs`
+  may leave out the `name` column. Tests cover all 14 enzymes and manual
+  sites in the package, the command-line script and the web app.
 * `prepareROIs()` stops with a clear error when a data.frame lacks the
   `ROI_name` or `coordinates` column, or holds no ROIs, instead of returning
   no ROIs.

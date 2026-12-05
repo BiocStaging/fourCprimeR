@@ -7,8 +7,9 @@
 ## a writable library (the slim Docker image), it downloads ce11 there (24 MB)
 ## the same way the app's "Download genome" button does. Then a complete
 ## design with the genome uniqueness check must work on the ce11 example ROIs
-## (C. elegans: small genome, so the scan is quick), and, if hg38 is
-## installed, on one hg38 example ROI with the check off. Exits with status 1
+## (C. elegans: small genome, so the scan is quick), custom enzyme text with
+## all 14 enzyme names and manual sites must parse and design on ce11, and,
+## if hg38 is installed, on one hg38 example ROI with the check off. Exits with status 1
 ## on failure.
 
 args <- commandArgs(TRUE)
@@ -93,12 +94,58 @@ run <- function(id, rois, params, needUnique) {
         (!needUnique || all(sel$selected$primer_pair_unique))
 }
 
+## Custom enzyme pairs as typed into the app: each of the 14 named enzymes
+## once as RE1 (two-field lines, name made automatically), a name mixed with
+## a site, and manual sites with and without a pair name
+enzymeText <- paste(c(
+    "DpnII NlaIII", "MboI NlaIII", "Sau3AI NlaIII", "Csp6I DpnII",
+    "CviQI DpnII", "NlaIII DpnII", "BfaI DpnII", "MseI DpnII",
+    "MluCI DpnII", "HindIII DpnII", "EcoRI DpnII", "BglII NlaIII",
+    "BamHI NlaIII", "XbaI DpnII",
+    "# a comment line", "", "hindiii CATG",
+    "manual_GANTC_TTAA GANTC TTAA", "gatc,ctag"), collapse = "\n")
+customPairs <- NULL
+check("custom enzyme text: 14 enzyme names and manual sites parse", {
+    customPairs <- parseEnzymeText(enzymeText)
+    known <- fourCprimeR::knownEnzymes()
+    nrow(customPairs) == 17 &&
+        all(unname(known) %in% customPairs$firstCutter) &&
+        identical(customPairs$name[c(1, 15, 16, 17)],
+            c("DpnII_NlaIII", "hindiii_CATG", "manual_GANTC_TTAA",
+                "gatc_ctag")) &&
+        identical(customPairs$firstCutter[15:17],
+            c("AAGCTT", "GANTC", "GATC")) &&
+        identical(customPairs$secondCutter[15:17], c("CATG", "TTAA", "CTAG"))
+})
+check("custom enzyme text: a malformed line is rejected",
+    inherits(try(parseEnzymeText("DpnII"), silent = TRUE), "try-error"))
+
 installedId <- function(id)
     id %in% ids && isInstalled(genomeSpec(cfg, id)$package)
 check("ce11 is installed (needed for the design test)", installedId("ce11"))
 if (installedId("ce11"))
     check("design on ce11 examples with uniqueness check: every ROI gets a unique pair",
         run("ce11", exampleROIs(cfg, "ce11"), params, TRUE))
+if (installedId("ce11") && !is.null(customPairs)) {
+    ## 6 bp cutters need a wide window; no uniqueness check, to stay quick
+    wide <- params; wide$checkSpecificity <- FALSE
+    wide$distanceTolerated <- 20000
+    check("design on ce11 examples with the 14 named enzymes and manual sites", {
+        res <- runDesignJob(exampleROIs(cfg, "ce11"), genomeSpec(cfg, "ce11"),
+            customPairs, wide, file.path(out, "ce11_custom"),
+            "smoke_ce11_custom")
+        r <- res$result
+        served <- colnames(r$enzymePairSummary)[
+            colSums(as.matrix(r$enzymePairSummary)) > 0]
+        cat(sprintf("  %d of %d custom pairs serve at least one ROI\n",
+            length(served), nrow(customPairs)))
+        all(file.exists(res$files)) &&
+            identical(r$enzymePairs$firstCutter, customPairs$firstCutter) &&
+            setequal(colnames(r$enzymePairSummary), customPairs$name) &&
+            length(served) == nrow(customPairs) &&
+            all(r$primers$READING_PRIMER_gap_to_RE1 <= 35)
+    })
+}
 if (installedId("hg38")) {
     off <- params; off$checkSpecificity <- FALSE
     check("design on one hg38 example without uniqueness check",

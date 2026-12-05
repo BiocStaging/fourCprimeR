@@ -81,10 +81,13 @@ knownEnzymes <- function() {
 }
 
 .checkEnzymePairs <- function(enzymePairs) {
-    needed <- c("name", "firstCutter", "secondCutter")
+    needed <- c("firstCutter", "secondCutter")
     if (!is.data.frame(enzymePairs) || !all(needed %in% names(enzymePairs)))
         stop("'enzymePairs' must be a data.frame as returned by ",
             "defaultEnzymePairs() or makeEnzymePairs()")
-    makeEnzymePairs(enzymePairs$name, enzymePairs$firstCutter,
-        enzymePairs$secondCutter)
+    first <- as.character(enzymePairs$firstCutter)
+    second <- as.character(enzymePairs$secondCutter)
+    name <- if ("name" %in% names(enzymePairs))
+        as.character(enzymePairs$name) else paste(first, second, sep = "_")
+    makeEnzymePairs(name, first, second)
 }
