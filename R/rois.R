@@ -112,12 +112,20 @@ prepareROIs <- function(rois, distanceTolerated = 1000) {
         mcols(gr) <- NULL
         dist <- mcols(rois)$distance_tolerated
     } else if (is.data.frame(rois)) {
+        missingCols <- setdiff(c("ROI_name", "coordinates"), names(rois))
+        if (length(missingCols))
+            stop("a data.frame of ROIs needs columns 'ROI_name' and ",
+                "'coordinates' (e.g. \"chr1:1000-2000\"); missing: ",
+                paste(missingCols, collapse = ", "),
+                ". Read BED files with readROIs().")
         gr <- .parseCoordinates(rois$coordinates)
         names(gr) <- gsub("\\s+", "_", trimws(rois$ROI_name))
         dist <- rois$distance_tolerated
     } else {
         stop("'rois' must be a file path, a data.frame or a GRanges")
     }
+    if (length(gr) == 0)
+        stop("no ROIs given")
     if (anyDuplicated(names(gr)))
         stop("ROI names must be unique")
     if (is.null(dist))

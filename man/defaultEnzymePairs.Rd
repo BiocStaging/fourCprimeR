@@ -3,38 +3,59 @@
 \name{defaultEnzymePairs}
 \alias{defaultEnzymePairs}
 \alias{makeEnzymePairs}
+\alias{knownEnzymes}
 \title{Restriction enzyme pairs for 4C-seq}
 \usage{
 defaultEnzymePairs()
 
-makeEnzymePairs(name, firstCutter, secondCutter)
+makeEnzymePairs(
+  name = paste(firstCutter, secondCutter, sep = "_"),
+  firstCutter,
+  secondCutter
+)
+
+knownEnzymes()
 }
 \arguments{
-\item{name}{Character vector of pair names (for example \code{"DpnII_BfaI"}).}
+\item{name}{Character vector of pair names (for example \code{"DpnII_BfaI"}).
+By default, the two cutters as given, joined by \code{"_"}.}
 
-\item{firstCutter}{Character vector of first-cutter (RE1) recognition
-sequences.}
+\item{firstCutter}{Character vector of first cutters (RE1): recognition
+sequences or enzyme names from \code{knownEnzymes()}.}
 
-\item{secondCutter}{Character vector of second-cutter (RE2) recognition
-sequences.}
+\item{secondCutter}{Character vector of second cutters (RE2), as
+\code{firstCutter}.}
 }
 \value{
-A \code{data.frame} with columns \code{name}, \code{firstCutter} and
-\code{secondCutter}, one row per enzyme pair.
+\code{defaultEnzymePairs()} and \code{makeEnzymePairs()}: a \code{data.frame}
+with columns \code{name}, \code{firstCutter} and \code{secondCutter} (recognition
+sequences), one row per enzyme pair. \code{knownEnzymes()}: a named
+character vector of recognition sequences.
 }
 \description{
 \code{defaultEnzymePairs()} returns the restriction enzyme pairs that
 fourCprimeR tests by default. \code{makeEnzymePairs()} builds a table of
-custom pairs in the same format.
+custom pairs in the same format. \code{knownEnzymes()} lists the enzymes that
+\code{makeEnzymePairs()} accepts by name.
 }
 \details{
 In 4C-seq the chromatin is first digested with the first cutter (RE1),
 ligated, then digested with the second cutter (RE2) and ligated again.
 The reading primer is placed next to the RE1 site and the non-reading
 primer next to the RE2 site of the viewpoint fragment.
+
+Each cutter can be given as a recognition sequence (IUPAC codes allowed)
+or as an enzyme name from \code{knownEnzymes()} (case is ignored), so
+\code{makeEnzymePairs(firstCutter = "HindIII", secondCutter = "DpnII")} and
+\code{makeEnzymePairs(firstCutter = "AAGCTT", secondCutter = "GATC")} give the
+same pair. Enzymes with a 6 bp site, such as HindIII or EcoRI, cut on
+average every 4 kb, so as a first cutter they usually need a larger
+\code{distanceTolerated} than the default 1 kb.
 }
 \examples{
 defaultEnzymePairs()
 makeEnzymePairs("DpnII_BfaI", "GATC", "CTAG")
+makeEnzymePairs(firstCutter = "HindIII", secondCutter = "DpnII")
+knownEnzymes()
 
 }

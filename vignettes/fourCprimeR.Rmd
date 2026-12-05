@@ -89,6 +89,16 @@ genome <- system.file("extdata", "EPOR_locus.fa.gz", package = "fourCprimeR")
 defaultEnzymePairs()
 ```
 
+Other pairs are built with `makeEnzymePairs()`, from recognition sequences or
+from the enzyme names in `knownEnzymes()`. Enzymes with a 6 bp site, such as
+HindIII, cut on average every 4 kb, so as a first cutter they usually need a
+larger `distanceTolerated`.
+
+```{r customPairs}
+makeEnzymePairs(firstCutter = c("HindIII", "DpnII"),
+    secondCutter = c("DpnII", "MseI"))
+```
+
 # Fragment ends
 
 `findFragmentEnds()` returns, for every ROI and enzyme pair, the non-blind

@@ -2,25 +2,39 @@
 #'
 #' `defaultEnzymePairs()` returns the restriction enzyme pairs that
 #' fourCprimeR tests by default. `makeEnzymePairs()` builds a table of
-#' custom pairs in the same format.
+#' custom pairs in the same format. `knownEnzymes()` lists the enzymes that
+#' `makeEnzymePairs()` accepts by name.
 #'
 #' In 4C-seq the chromatin is first digested with the first cutter (RE1),
 #' ligated, then digested with the second cutter (RE2) and ligated again.
 #' The reading primer is placed next to the RE1 site and the non-reading
 #' primer next to the RE2 site of the viewpoint fragment.
 #'
-#' @param name Character vector of pair names (for example `"DpnII_BfaI"`).
-#' @param firstCutter Character vector of first-cutter (RE1) recognition
-#'     sequences.
-#' @param secondCutter Character vector of second-cutter (RE2) recognition
-#'     sequences.
+#' Each cutter can be given as a recognition sequence (IUPAC codes allowed)
+#' or as an enzyme name from `knownEnzymes()` (case is ignored), so
+#' `makeEnzymePairs(firstCutter = "HindIII", secondCutter = "DpnII")` and
+#' `makeEnzymePairs(firstCutter = "AAGCTT", secondCutter = "GATC")` give the
+#' same pair. Enzymes with a 6 bp site, such as HindIII or EcoRI, cut on
+#' average every 4 kb, so as a first cutter they usually need a larger
+#' `distanceTolerated` than the default 1 kb.
 #'
-#' @return A `data.frame` with columns `name`, `firstCutter` and
-#'     `secondCutter`, one row per enzyme pair.
+#' @param name Character vector of pair names (for example `"DpnII_BfaI"`).
+#'     By default, the two cutters as given, joined by `"_"`.
+#' @param firstCutter Character vector of first cutters (RE1): recognition
+#'     sequences or enzyme names from `knownEnzymes()`.
+#' @param secondCutter Character vector of second cutters (RE2), as
+#'     `firstCutter`.
+#'
+#' @return `defaultEnzymePairs()` and `makeEnzymePairs()`: a `data.frame`
+#'     with columns `name`, `firstCutter` and `secondCutter` (recognition
+#'     sequences), one row per enzyme pair. `knownEnzymes()`: a named
+#'     character vector of recognition sequences.
 #'
 #' @examples
 #' defaultEnzymePairs()
 #' makeEnzymePairs("DpnII_BfaI", "GATC", "CTAG")
+#' makeEnzymePairs(firstCutter = "HindIII", secondCutter = "DpnII")
+#' knownEnzymes()
 #'
 #' @export
 defaultEnzymePairs <- function() {
@@ -33,18 +47,37 @@ defaultEnzymePairs <- function() {
 
 #' @rdname defaultEnzymePairs
 #' @export
-makeEnzymePairs <- function(name, firstCutter, secondCutter) {
-    firstCutter <- toupper(firstCutter)
-    secondCutter <- toupper(secondCutter)
+makeEnzymePairs <- function(name = paste(firstCutter, secondCutter, sep = "_"),
+    firstCutter, secondCutter) {
+    force(name)
+    firstCutter <- .enzymeSite(firstCutter)
+    secondCutter <- .enzymeSite(secondCutter)
     if (length(unique(lengths(list(name, firstCutter, secondCutter)))) != 1)
         stop("'name', 'firstCutter' and 'secondCutter' must have equal length")
     motifs <- c(firstCutter, secondCutter)
     if (!all(grepl("^[ACGTRYSWKMBDHVN]+$", motifs)))
-        stop("enzyme recognition sequences must be DNA (IUPAC codes allowed)")
+        stop("enzymes must be DNA recognition sequences (IUPAC codes ",
+            "allowed) or names from knownEnzymes()")
     if (anyDuplicated(name))
         stop("enzyme pair names must be unique")
     data.frame(name = name, firstCutter = firstCutter,
         secondCutter = secondCutter, stringsAsFactors = FALSE)
+}
+
+#' @rdname defaultEnzymePairs
+#' @export
+knownEnzymes <- function() {
+    c(DpnII = "GATC", MboI = "GATC", Sau3AI = "GATC", Csp6I = "GTAC",
+        CviQI = "GTAC", NlaIII = "CATG", BfaI = "CTAG", MseI = "TTAA",
+        MluCI = "AATT", HindIII = "AAGCTT", EcoRI = "GAATTC",
+        BglII = "AGATCT", BamHI = "GGATCC", XbaI = "TCTAGA")
+}
+
+## Enzyme names (any case) become their sites; sequences are upper-cased.
+.enzymeSite <- function(x) {
+    known <- knownEnzymes()
+    i <- match(tolower(x), tolower(names(known)))
+    ifelse(is.na(i), toupper(x), unname(known[i]))
 }
 
 .checkEnzymePairs <- function(enzymePairs) {

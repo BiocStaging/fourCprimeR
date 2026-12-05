@@ -14,6 +14,14 @@
   as in 4Cpd. Earlier development versions designed inward primers and
   reverse-complemented them, so those checks were made on the complementary
   sequences.
+* `makeEnzymePairs()` accepts enzyme names (`knownEnzymes()`: DpnII, MboI,
+  Sau3AI, Csp6I, CviQI, NlaIII, BfaI, MseI, MluCI, HindIII, EcoRI, BglII,
+  BamHI, XbaI) as well as recognition sequences, and names a pair after its
+  two cutters when `name` is omitted. The command-line script and the web app
+  take names too.
+* `prepareROIs()` stops with a clear error when a data.frame lacks the
+  `ROI_name` or `coordinates` column, or holds no ROIs, instead of returning
+  no ROIs.
 * ROI files can be BED files (`chr`, `start`, `end`, optional `name`; 0-based
   start), detected automatically by `readROIs()`, `prepareROIs()` and the
   command-line script.

@@ -46,15 +46,19 @@ parseROIText <- function(text, maxROIs = Inf) {
     tab
 }
 
-## Custom enzyme pairs, one per line: name firstCutter secondCutter
+## Custom enzyme pairs, one per line: [name] firstCutter secondCutter (sites or names)
 parseEnzymeText <- function(text) {
     lines <- trimws(unlist(strsplit(text %||% "", "\r?\n")))
     lines <- lines[nzchar(lines) & !startsWith(lines, "#")]
     if (!length(lines)) return(NULL)
     f <- strsplit(lines, "[[:space:],;]+")
-    if (any(lengths(f) != 3))
+    if (any(!lengths(f) %in% 2:3))
         stop("Custom enzyme pairs: write one pair per line as ",
-            "'name firstCutter secondCutter', e.g. 'DpnII_BfaI GATC CTAG'")
+            "'firstCutter secondCutter' or 'name firstCutter secondCutter', ",
+            "with sites or enzyme names, e.g. 'HindIII DpnII' or ",
+            "'DpnII_BfaI GATC CTAG'")
+    f <- lapply(f, function(x) if (length(x) == 2)
+        c(paste(x, collapse = "_"), x) else x)
     fourCprimeR::makeEnzymePairs(vapply(f, `[`, "", 1),
         vapply(f, `[`, "", 2), vapply(f, `[`, "", 3))
 }

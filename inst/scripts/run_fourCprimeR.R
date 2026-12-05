@@ -19,7 +19,8 @@ opts <- list(
         help = "Minimum width of non-blind fragment ends [%default]"),
     make_option("--enzyme_pairs", type = "character", default = NULL,
         help = "Tab-separated file with columns name, firstCutter,
-                secondCutter [default: defaultEnzymePairs()]"),
+                secondCutter (sites or enzyme names, see knownEnzymes())
+                [default: defaultEnzymePairs()]"),
     make_option("--min_primer_tm", type = "numeric", default = 50,
         help = "Minimum primer Tm [%default]"),
     make_option("--opt_primer_tm", type = "numeric", default = 55,

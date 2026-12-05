@@ -64,7 +64,7 @@ ui <- page_sidebar(
                     choiceValues = defaultPairs$name,
                     selected = defaultPairs$name),
                 textAreaInput("customPairs", "Additional pairs (optional)",
-                    rows = 2, placeholder = "name firstCutter secondCutter",
+                    rows = 2, placeholder = "HindIII DpnII   or   name GATC CTAG",
                     width = "100%"),
                 numIn("nEnzymePairs", "Enzyme pairs to order (templates)", 2,
                     min = 1, max = 6),
