@@ -37,29 +37,33 @@ settings as options (`Rscript run_fourCprimeR.R --help`).
 
 ## Web app
 
-[`web_app/`](web_app) is a Shiny front end that runs the same design in a
-browser, without installing R. It runs in Docker on Windows, macOS and
-Linux (Intel/AMD and ARM):
+A Shiny web app runs the same design in a browser, without installing R.
+It runs in Docker on Windows, macOS and Linux (Intel/AMD and ARM), from
+the image `ghcr.io/drierlab/fourcprimer-web`. Its source, start scripts
+and instructions are on the
+[`web-app` branch](https://github.com/DrierLab/fourCprimeR/tree/web-app)
+of this repository:
 
 1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/).
-2. Download this repository (**Code** → **Download ZIP**) and unzip it.
+2. Open the [`web-app` branch](https://github.com/DrierLab/fourCprimeR/tree/web-app),
+   click **Code** → **Download ZIP** there, and unzip it.
 3. In the `web_app` folder, double-click `run_fourcprimer.cmd` (Windows)
    or `run_fourcprimer.command` (macOS), or run `./run_fourcprimer.sh`
    (Linux). The app opens in your browser at <http://localhost:7860>.
 4. Choose a genome build and click its **Download** button the first
    time; genomes are kept between runs.
 
-If the app image cannot be downloaded, build it yourself with
-`web_app/build_image.cmd` (Windows) or `bash web_app/build_image.sh`.
-Step-by-step instructions, stopping and updating the app, and server
-deployment (Hugging Face, ShinyProxy) are in
-[`web_app/README.md`](web_app/README.md#quick-start-run-the-app-on-your-computer).
+Step-by-step instructions, building the image yourself, stopping and
+updating the app, and server deployment (Hugging Face, ShinyProxy) are in
+[`web_app/README.md`](https://github.com/DrierLab/fourCprimeR/blob/web-app/web_app/README.md)
+on that branch.
 
 ## Repository layout
 
-The R package is at the repository root (as Bioconductor requires). The
-web app is in `web_app/` and the workflow that builds its image is in
-`.github/workflows/`; both are excluded from the package build.
+The `devel` branch (the default) holds only the R package, as Bioconductor
+requires. The `web-app` branch holds the package plus the web app
+(`web_app/`) and the workflow that builds and tests its Docker image
+(`.github/workflows/`).
 
 ## Authors
 

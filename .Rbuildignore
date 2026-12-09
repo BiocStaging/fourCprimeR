@@ -1,9 +1,7 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
 ^README\.md$
-^\.github$
 ^\.git$
 ^\.DS_Store$
 ^\.gitignore$
-^web_app$
 ^\.gitattributes$
