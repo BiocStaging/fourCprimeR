@@ -221,10 +221,11 @@ files of primers and fragment ends, and the ordering files.
 
 # Command line
 
-A command-line script is installed with the package:
+A command-line script is installed with the package; `script` holds its path:
 
 ```{r script}
-system.file("scripts", "run_fourCprimeR.R", package = "fourCprimeR")
+script <- system.file("scripts", "run_fourCprimeR.R", package = "fourCprimeR")
+file.exists(script)
 ```
 
 ```{bash, eval = FALSE}
