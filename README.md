@@ -60,3 +60,10 @@ deployment (Hugging Face, ShinyProxy) are in
 The R package is at the repository root (as Bioconductor requires). The
 web app is in `web_app/` and the workflow that builds its image is in
 `.github/workflows/`; both are excluded from the package build.
+
+## Authors
+
+- Ameen Haj-Yahia ([GitHub](https://github.com/ameenhy),
+  [ORCID 0009-0008-6715-6997](https://orcid.org/0009-0008-6715-6997))
+- Yotam Drier, maintainer
+  ([ORCID 0000-0003-1725-2995](https://orcid.org/0000-0003-1725-2995))
