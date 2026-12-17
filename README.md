@@ -6,10 +6,6 @@ can all be profiled from a single 4C template.
 
 ## Installation
 
-```r
-BiocManager::install("fourCprimeR")
-```
-
 The development version from GitHub:
 
 ```r
