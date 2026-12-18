@@ -1,3 +1,7 @@
+# fourCprimeR 0.99.3
+
+* Rewrapped a vignette line longer than 80 characters (BiocCheck NOTE).
+
 # fourCprimeR 0.99.2
 
 * New `inst/CITATION`: cite the bioRxiv preprint

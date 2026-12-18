@@ -1,7 +1,7 @@
 Package: fourCprimeR
 Type: Package
 Title: Design primers and choose restriction enzymes for multi-viewpoint 4C-seq
-Version: 0.99.2
+Version: 0.99.3
 Authors@R: c(
     person("Ameen", "Haj-Yahia", role = "aut",
         comment = c(ORCID = "0009-0008-6715-6997")),
