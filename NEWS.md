@@ -1,3 +1,8 @@
+# fourCprimeR 0.99.2
+
+* New `inst/CITATION`: cite the bioRxiv preprint
+  (doi:10.64898/2026.12.11.773467); the README and vignette say so.
+
 # fourCprimeR 0.99.1
 
 Changes in response to the Bioconductor review:

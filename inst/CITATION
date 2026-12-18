@@ -1,0 +1,17 @@
+bibentry(
+    bibtype = "Article",
+    header = "To cite fourCprimeR in publications, please use:",
+    title = paste("fourCprimeR automates 4C-seq primer and restriction",
+        "enzyme pair design for efficient multi-viewpoint experiments"),
+    author = c(
+        person("Ameen", "Haj-Yahia",
+            comment = c(ORCID = "0009-0008-6715-6997")),
+        person("Tasneem", "Abu Goush"),
+        person("Merav", "Hecht"),
+        person("Yotam", "Drier",
+            comment = c(ORCID = "0000-0003-1725-2995"))),
+    journal = "bioRxiv",
+    year = "2026",
+    doi = "10.64898/2026.12.11.773467",
+    note = "Preprint"
+)
