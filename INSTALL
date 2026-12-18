@@ -1,0 +1,63 @@
+Installing Primer3 for fourCprimeR
+==================================
+
+fourCprimeR designs primers by calling the primer3_core program from
+Primer3 (version 2.5.0 or later). Primer3 is open-source software
+(https://github.com/primer3-org/primer3, GPL-2.0) and is installed
+separately from the R package. fourCprimeR finds primer3_core on the PATH,
+through the PRIMER3_CORE environment variable, or through the R option
+fourCprimeR.primer3 (see ?findPrimer3).
+
+Linux
+-----
+
+Debian and Ubuntu (Ubuntu 22.04 and later have Primer3 2.5.0 or later):
+
+    sudo apt-get install primer3
+
+Fedora:
+
+    sudo dnf install primer3
+
+Any distribution, with conda (bioconda channel):
+
+    conda install -c conda-forge -c bioconda primer3
+
+macOS
+-----
+
+With Homebrew (Intel and Apple Silicon):
+
+    brew install primer3
+
+or with conda, as for Linux.
+
+Windows
+-------
+
+1. Download primer3-2.6.1_exe_for_windows.zip from
+   https://github.com/primer3-org/primer3/releases/tag/v2.6.1
+2. Unzip it into a folder, for example C:\Program Files\primer3.
+3. Either add that folder to the PATH, or tell fourCprimeR where
+   primer3_core.exe is, in R:
+
+       Sys.setenv(PRIMER3_CORE = "C:/Program Files/primer3/primer3_core.exe")
+
+   (put this line in your .Renviron or .Rprofile to keep it).
+
+Checking the installation
+-------------------------
+
+In R:
+
+    library(fourCprimeR)
+    findPrimer3()
+
+returns the path to primer3_core, or "" if it was not found. It warns if
+the version found is older than 2.5.0.
+
+From source
+-----------
+
+Primer3 can also be built from source on any platform with a C/C++
+compiler; see https://github.com/primer3-org/primer3#installation.

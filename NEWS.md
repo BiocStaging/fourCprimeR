@@ -1,3 +1,27 @@
+# fourCprimeR 0.99.1
+
+Changes in response to the Bioconductor review:
+
+* A failing Primer3 run now stops with an error that gives Primer3's exit
+  status and its messages, instead of being ignored. Problems with single
+  fragment ends are still reported as warnings.
+* `findPrimer3()` and `designPrimers()` warn if the Primer3 found is older
+  than 2.5.0 or its version cannot be determined.
+* `makeEnzymePairs()` rejects recognition sites that are not palindromic,
+  because fragment ends are searched on the plus strand only. All enzymes in
+  `knownEnzymes()`, and degenerate palindromes such as GANTC, are accepted.
+* New top-level `INSTALL` file with Primer3 installation instructions for
+  Linux, macOS and Windows.
+* `inst/extdata/primer3_settings.txt`: its comments, which came from the
+  example settings file `p3_th_settings.txt` in the Primer3 source, are
+  replaced by new ones that state its origin. The parameter values are
+  unchanged, so designs are identical.
+* Vignette: compares fourCprimeR with existing tools for 4C-seq primer
+  design.
+* Internal functions are documented with roxygen (`@noRd`).
+* New tests for Primer3 failures and versions, non-palindromic sites, ROI
+  and genome input, and the uniqueness steps.
+
 # fourCprimeR 0.99.0
 
 * Initial Bioconductor submission.

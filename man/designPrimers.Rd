@@ -50,7 +50,7 @@ pair, otherwise fall back to the window.}
 \item{verbose}{Logical; print progress messages.}
 }
 \value{
-A \code{data.frame} with one row per primer pair. Key columns:
+A \code{DataFrame} with one row per primer pair. Key columns:
 \code{primer_name}, \code{READING_PRIMER_SEQUENCE},
 \code{READING_PRIMER_SEQUENCE_WITH_OVERHANG}, \code{NONREADING_PRIMER_SEQUENCE},
 \code{NONREADING_PRIMER_SEQUENCE_WITH_OVERHANG} (all 5'->3', ready to

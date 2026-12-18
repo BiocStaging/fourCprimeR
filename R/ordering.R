@@ -27,7 +27,7 @@
 #'     covered (`uncovered`), their best alternatives (`alternatives`), and
 #'     `additional`: a list with, for each further enzyme pair, its
 #'     `enzymePair`, `firstCutter`, `secondCutter`, `selected` and
-#'     `uncovered`.
+#'     `uncovered`. Tables are `DataFrame`s.
 #'
 #' @examples
 #' fa <- system.file("extdata", "EPOR_locus.fa.gz", package = "fourCprimeR")
@@ -46,7 +46,7 @@ selectPrimersToOrder <- function(result, enzymePair = NULL, nBackup = 2,
     nEnzymePairs = 2) {
     if (nrow(result$primers) == 0) stop("no primers to choose from")
     stopifnot(nEnzymePairs >= 1)
-    ranked <- .rankPrimers(result$primers, result$fragmentEnds)
+    ranked <- .rankPrimers(.toPlain(result$primers), result$fragmentEnds)
     best <- ranked[ranked$rank_within_ROI == 1, , drop = FALSE]
     ranking <- .rankEnzymePairs(best)
     choice <- "automatic"
@@ -71,15 +71,25 @@ selectPrimersToOrder <- function(result, enzymePair = NULL, nBackup = 2,
     additional <- lapply(others, function(p) .selectForPair(ranked, p,
         roiNames, 0, result$enzymePairs)[c("enzymePair", "firstCutter",
         "secondCutter", "selected", "uncovered")])
-    c(main[c("enzymePair", "firstCutter", "secondCutter")],
+    .toDataFrame(c(main[c("enzymePair", "firstCutter", "secondCutter")],
         list(choice = choice, ranking = ranking),
         main[c("selected", "backups", "uncovered")],
         list(alternatives = .dropRownames(alternatives),
-            additional = additional))
+            additional = additional)))
 }
 
-## Primer pairs to order for one enzyme pair: the best pair per ROI and up
-## to nBackup backups.
+#' Choose the primer pairs to order for one enzyme pair
+#'
+#' Takes the best primer pair per ROI and up to `nBackup` backups.
+#' @param ranked Ranked primer table from `.rankPrimers()`.
+#' @param enzymePair Name of the enzyme pair.
+#' @param roiNames Names of all ROIs, in output order.
+#' @param nBackup Number of backup primer pairs per ROI.
+#' @param enzymePairs The enzyme pair table of the run.
+#' @return A list with `enzymePair`, `firstCutter`, `secondCutter`,
+#'     `selected` (with `expected_read_start`), `backups` and `uncovered`
+#'     (ROIs without primers).
+#' @noRd
 .selectForPair <- function(ranked, enzymePair, roiNames, nBackup,
     enzymePairs) {
     chosen <- ranked[ranked$RE_pair == enzymePair, , drop = FALSE]
@@ -98,11 +108,24 @@ selectPrimersToOrder <- function(result, enzymePair = NULL, nBackup = 2,
         uncovered = setdiff(roiNames, selected$ROI_name))
 }
 
+#' Reset the row names of a data.frame
+#' @param df A `data.frame`.
+#' @return `df` with default row names.
+#' @noRd
 .dropRownames <- function(df) {
     rownames(df) <- NULL
     df
 }
 
+#' Rank primer pairs within each ROI and enzyme pair
+#'
+#' Adds the fragment-end columns to the primer table and ranks the pairs of
+#' each ROI and enzyme pair by uniqueness in the genome (when checked), then
+#' distance to the ROI, then Primer3 pair penalty.
+#' @param primers A primer table from [designPrimers()].
+#' @param fragEnds The `GRanges` of fragment ends the primers were designed on.
+#' @return The merged table, sorted, with column `rank_within_ROI`.
+#' @noRd
 .rankPrimers <- function(primers, fragEnds) {
     fe <- as.data.frame(mcols(fragEnds)[, c("fe_name", "RE1_side",
         "distance_to_ROI", "frag_width", "viewpoint_pos", "fe_sequence")])
@@ -120,6 +143,14 @@ selectPrimersToOrder <- function(result, enzymePair = NULL, nBackup = 2,
     ranked
 }
 
+#' Rank enzyme pairs by how well they cover the ROIs
+#'
+#' Ranks by number of ROIs covered (with unique primer pairs first, when
+#' checked), then total viewpoint distance, then total pair penalty.
+#' @param best The top-ranked primer pair per ROI and enzyme pair.
+#' @return A `data.frame` with one row per enzyme pair and its coverage and
+#'     distance statistics, best first.
+#' @noRd
 .rankEnzymePairs <- function(best) {
     pairs <- unique(best$RE_pair)
     ranking <- data.frame(RE_pair = pairs,
@@ -145,7 +176,12 @@ selectPrimersToOrder <- function(result, enzymePair = NULL, nBackup = 2,
     .dropRownames(ranking)
 }
 
-## Read 1 starts with the reading primer and continues to the RE1 site.
+#' Expected start of sequencing read 1 for each selected primer pair
+#'
+#' Read 1 starts with the reading primer and continues to the RE1 site.
+#' @param sel Selected primer pairs with fragment-end columns.
+#' @return A character vector of read starts, 5'->3'.
+#' @noRd
 .expectedReadStart <- function(sel) {
     vapply(seq_len(nrow(sel)), function(i) {
         s <- sel$fe_sequence[i]
@@ -168,7 +204,7 @@ selectPrimersToOrder <- function(result, enzymePair = NULL, nBackup = 2,
 #' @param tableFile Path of the tab-separated order sheet to write.
 #' @param parameters Optional named list of run parameters to record.
 #' @param tails Adapter tails, see [adapterTails()].
-#' @return Invisibly, the order sheet as a `data.frame`.
+#' @return Invisibly, the order sheet as a `DataFrame`.
 #' @examples
 #' fa <- system.file("extdata", "EPOR_locus.fa.gz", package = "fourCprimeR")
 #' roiFile <- system.file("extdata", "example_ROIs.txt",
@@ -183,6 +219,7 @@ selectPrimersToOrder <- function(result, enzymePair = NULL, nBackup = 2,
 #' @export
 writeOrderingFiles <- function(selection, textFile, tableFile,
     parameters = list(), tails = adapterTails()) {
+    selection <- .toPlain(selection)
     lines <- c(.orderingIntro(tails), .orderingEnzymes(selection, parameters),
         .orderingPrimers(selection$selected, selection$enzymePair, 1,
             length(selection$additional) > 0),
@@ -195,11 +232,20 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
     sheet <- .orderSheet(selection)
     write.table(sheet, tableFile, sep = "\t", quote = FALSE,
         row.names = FALSE)
-    invisible(sheet)
+    invisible(.toDataFrame(sheet))
 }
 
+#' A horizontal rule for the ordering text file
+#' @param ch Character to repeat.
+#' @return A string of 78 `ch`.
+#' @noRd
 .rule <- function(ch = "=") strrep(ch, 78)
 
+#' Format a data.frame as aligned text lines
+#' @param df A `data.frame`.
+#' @return A character vector: a header line followed by one line per row,
+#'     with right-aligned columns.
+#' @noRd
 .formatTable <- function(df) {
     m <- rbind(names(df), as.matrix(format(df)))
     w <- apply(nchar(m), 2, max)
@@ -207,6 +253,12 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
         paste(mapply(formatC, r, width = w), collapse = "  "))
 }
 
+#' Introductory section of the ordering text file
+#'
+#' Explains how to read the file and how the oligos are used.
+#' @param tails Adapter tails, see [adapterTails()].
+#' @return A character vector of lines.
+#' @noRd
 .orderingIntro <- function(tails) {
     c("4C-seq PRIMER ORDERING INSTRUCTIONS",
         paste("Generated:", format(Sys.time(), "%Y-%m-%d %H:%M:%S")),
@@ -239,6 +291,14 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
         "  its own 4C template made with those enzymes.", "")
 }
 
+#' Enzyme section of the ordering text file
+#'
+#' Lists the chosen enzyme pair, its coverage, any further enzyme pairs, the
+#' enzyme pair ranking and the run parameters.
+#' @param selection The output of [selectPrimersToOrder()].
+#' @param parameters Named list of run parameters (may be empty).
+#' @return A character vector of lines.
+#' @noRd
 .orderingEnzymes <- function(selection, parameters) {
     n <- nrow(selection$selected)
     out <- c(.rule(), "RESTRICTION ENZYMES TO USE", .rule("-"),
@@ -273,11 +333,25 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
     out
 }
 
+#' Oligo names for primer pairs
+#' @param df A primer table with `ROI_name`, `RE_pair` and `fe_name`.
+#' @param suffix `"R"` for reading or `"nR"` for non-reading primers.
+#' @return A character vector of names `<ROI>_<RE pair>_fe<n>_<suffix>`.
+#' @noRd
 .oligoName <- function(df, suffix) {
     paste(df$ROI_name, df$RE_pair, paste0("fe", sub(".*_fe_", "", df$fe_name)),
         suffix, sep = "_")
 }
 
+#' Describe one primer in the ordering text file
+#' @param label Primer label (`"READING"` or `"NON-READING"`).
+#' @param name Oligo name.
+#' @param full Sequence to order, with adapter tail.
+#' @param gsp Gene-specific part of the sequence.
+#' @param tm,len Melting temperature and length of the gene-specific part.
+#' @param chrom,from,to,strand Genomic location of the primer.
+#' @return A character vector of lines.
+#' @noRd
 .primerLines <- function(label, name, full, gsp, tm, len, chrom, from, to,
     strand) {
     c(sprintf("  %-12s %s", label, name),
@@ -288,12 +362,27 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
             strand))
 }
 
+#' Describe the distance between the reading primer and the RE1 site
+#' @param gap Number of nucleotides between the primer's 3' end and RE1.
+#' @return A single line of text.
+#' @noRd
 .gapLine <- function(gap) {
     if (gap == 0) return("  Reading primer 3' end: includes the RE1 site")
     sprintf(paste("  Reading primer 3' end: %d nt before the RE1 site",
         "(read 1 spends %d nt on viewpoint sequence)"), gap, gap)
 }
 
+#' Primers-to-order section of the ordering text file
+#'
+#' Describes each viewpoint, its fragment end and its reading and non-reading
+#' oligos.
+#' @param sel Selected primer pairs for one enzyme pair.
+#' @param enzymePair Name of the enzyme pair.
+#' @param k Choice number of the enzyme pair (1 for the chosen pair).
+#' @param more Logical; whether further enzyme pairs follow, which numbers
+#'     the section title.
+#' @return A character vector of lines.
+#' @noRd
 .orderingPrimers <- function(sel, enzymePair, k = 1, more = FALSE) {
     title <- if (k == 1 && !more) "PRIMERS TO ORDER (one pair per viewpoint)"
         else sprintf("PRIMERS TO ORDER, CHOICE %d: enzyme pair %s %s", k,
@@ -332,6 +421,11 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
     out
 }
 
+#' Section of the ordering text file for a further enzyme pair
+#' @param a One element of the `additional` list of [selectPrimersToOrder()].
+#' @param k Choice number of the enzyme pair.
+#' @return A character vector of lines.
+#' @noRd
 .orderingAdditional <- function(a, k) {
     c("", .rule(), sprintf(paste("CHOICE %d: a separate 4C template made with",
         "%s (RE1 %s, RE2 %s)."), k, a$enzymePair, a$firstCutter,
@@ -342,6 +436,11 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
             a$enzymePair, ": ", paste(a$uncovered, collapse = ", "))))
 }
 
+#' Report genome matches of a primer pair in the ordering text file
+#' @param s One row of the selected primer table.
+#' @return A character vector of lines, with a warning if the pair is not
+#'     unique; empty when uniqueness was not checked.
+#' @noRd
 .specificityLine <- function(s) {
     if (!"primer_pair_unique" %in% names(s)) return(character(0))
     line <- sprintf(paste("  Genome matches of the primer 3' ends:",
@@ -353,6 +452,13 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
         "this enzyme pair."))
 }
 
+#' Section of the ordering text file on ROIs not covered
+#'
+#' Lists the ROIs that the chosen enzyme pair does not cover and their best
+#' alternatives with other enzyme pairs.
+#' @param selection The output of [selectPrimersToOrder()].
+#' @return A character vector of lines; empty if every ROI is covered.
+#' @noRd
 .orderingUncovered <- function(selection) {
     if (length(selection$uncovered) == 0) return(character(0))
     alt <- selection$alternatives
@@ -373,8 +479,12 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
     out
 }
 
-## ", unique" or ", NOT unique: genome matches reading r / non-reading n"
-## for each row; empty when uniqueness was not checked.
+#' Uniqueness note for each primer pair
+#' @param df A primer table.
+#' @return A character vector with, for each row, `", unique in genome"` or
+#'     `", NOT unique: genome matches reading r / non-reading n"`; empty
+#'     strings when uniqueness was not checked.
+#' @noRd
 .uniquenessTag <- function(df) {
     if (!"primer_pair_unique" %in% names(df)) return(rep("", nrow(df)))
     ifelse(df$primer_pair_unique, ", unique in genome",
@@ -382,6 +492,10 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
             df$READING_PRIMER_genome_hits, df$NONREADING_PRIMER_genome_hits))
 }
 
+#' Backup primer pair section of the ordering text file
+#' @param bk Backup primer pairs from [selectPrimersToOrder()].
+#' @return A character vector of lines; empty if there are no backups.
+#' @noRd
 .orderingBackups <- function(bk) {
     if (nrow(bk) == 0) return(character(0))
     out <- c("", .rule(),
@@ -401,6 +515,11 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
     out
 }
 
+#' Build the tab-separated order sheet
+#' @param selection The output of [selectPrimersToOrder()].
+#' @return A `data.frame` with one row per oligo, for the chosen and any
+#'     further enzyme pairs.
+#' @noRd
 .orderSheet <- function(selection) {
     parts <- c(list(selection), selection$additional)
     sheets <- lapply(seq_along(parts), function(k)
@@ -408,6 +527,13 @@ writeOrderingFiles <- function(selection, textFile, tableFile,
     .dropRownames(do.call(rbind, sheets))
 }
 
+#' Order sheet rows for one enzyme pair
+#' @param sel Selected primer pairs for the enzyme pair.
+#' @param enzymePair Name of the enzyme pair.
+#' @param k Choice number of the enzyme pair.
+#' @return A `data.frame` with one row per oligo, reading before non-reading
+#'     primer for each ROI.
+#' @noRd
 .orderSheetOne <- function(sel, enzymePair, k) {
     one <- function(type, prefix, suffix) {
         data.frame(ROI = sel$ROI_name, oligo_name = .oligoName(sel, suffix),

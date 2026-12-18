@@ -13,8 +13,10 @@ BiocManager::install("drierlab/fourCprimeR")
 ```
 
 Primer3 (>= 2.5.0) must be installed so that `primer3_core` is on the `PATH`
-(e.g. `brew install primer3`, `conda install -c bioconda primer3` or
-`apt install primer3`).
+(e.g. `apt install primer3`, `brew install primer3`, or the Windows binaries
+from the [Primer3 releases](https://github.com/primer3-org/primer3/releases)).
+See [`INSTALL`](INSTALL) for step-by-step instructions for Linux, macOS and
+Windows.
 
 ## Usage
 

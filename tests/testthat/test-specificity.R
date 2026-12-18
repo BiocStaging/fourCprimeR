@@ -130,3 +130,110 @@ test_that("fragment ends without a unique pair are redesigned", {
     expect_identical(old$READING_PRIMER_SEQUENCE,
         off$primers$READING_PRIMER_SEQUENCE)
 })
+
+test_that("progress is reported and arguments are checked", {
+    p1 <- "ACGTTGCAAGGCTTAGCCATGA"
+    g <- DNAStringSet(c(chr1 = paste0("TT", p1, "TT")))
+    p <- data.frame(READING_PRIMER_SEQUENCE = p1,
+        NONREADING_PRIMER_SEQUENCE = "GGGGGGGGGGGGGGGGGG")
+    msgs <- testthat::capture_messages(checkPrimerSpecificity(p, g))
+    expect_match(msgs[1], "Checking 2 primer 3' ends against 1 genome")
+    expect_match(msgs[2], "1 of 1 primer pairs are unique")
+    expect_error(checkPrimerSpecificity(p, g, threePrimeLength = 5))
+    expect_error(checkPrimerSpecificity(p, g, maxHits = 0))
+})
+
+test_that("a genome whose sequence names all have underscores is searched", {
+    p1 <- "ACGTTGCAAGGCTTAGCCATGA"
+    g <- DNAStringSet(c(contig_1 = paste0("TT", p1, "TT"),
+        contig_2 = paste0("TT", p1, "TT")))
+    p <- data.frame(READING_PRIMER_SEQUENCE = p1,
+        NONREADING_PRIMER_SEQUENCE = "GGGGGGGGGGGGGGGGGG")
+    expect_identical(checkPrimerSpecificity(p, g,
+        verbose = FALSE)$READING_PRIMER_genome_hits, 2L)
+    fe <- GenomicRanges::GRanges("contig_1", IRanges::IRanges(1, 26))
+    fe$RE1_side <- "left"; fe$fe_name <- "a"
+    fe$fe_sequence <- paste0("TT", p1, "TT")
+    m <- fourCprimeR:::.maskNonUnique(fe, g, 18, 1, 5, 5, NULL)
+    expect_true(grepl("[acgt]", m$fe_sequence))
+})
+
+test_that("BSgenome sequences, including masked ones, are searched", {
+    skip_if_not_installed("BSgenome.Hsapiens.UCSC.hg38")
+    g <- resolveGenome("hg38")
+    chrM <- as.character(g[["chrM"]])
+    p <- data.frame(READING_PRIMER_SEQUENCE = substr(chrM, 1001, 1020),
+        NONREADING_PRIMER_SEQUENCE = as.character(reverseComplement(
+            DNAString(substr(chrM, 2001, 2020)))))
+    out <- checkPrimerSpecificity(p, g, chromosomes = "chrM",
+        verbose = FALSE)
+    expect_identical(out$READING_PRIMER_genome_hits, 1L)
+    expect_identical(out$NONREADING_PRIMER_genome_hits, 1L)
+})
+
+test_that("masked sequences are searched without their masks", {
+    s <- DNAString("TTACGTTGCAAGGCTTAGCCATGATT")
+    m <- s
+    Biostrings::masks(m) <- IRanges::Mask(length(s), start = 3, end = 10)
+    expect_s4_class(m, "MaskedDNAString")
+    hits <- fourCprimeR:::.countGenomeHits("ACGTTGCAAGGCTTAGCC",
+        list(chr1 = m), "chr1")
+    expect_identical(unname(hits), 1L)
+})
+
+## A stand-in for Primer3 in the redesign step: returns the given table.
+fakeDesign <- function(tab) function(fe) tab
+
+test_that("the redesign step leaves tables without problems unchanged", {
+    g <- DNAStringSet(c(chr1 = "ACGT"))
+    fe <- GenomicRanges::GRanges()
+    empty <- data.frame(fe_name = character(0),
+        primer_pair_unique = logical(0))
+    expect_identical(fourCprimeR:::.redesignNonUnique(empty, fe, g, 18, 1,
+        35, 50, NULL, fakeDesign(empty), FALSE), empty)
+    ok <- data.frame(fe_name = c("a", "a"), pair_rank = 1:2,
+        primer_pair_unique = c(FALSE, TRUE))
+    out <- fourCprimeR:::.redesignNonUnique(ok, fe, g, 18, 1, 35, 50, NULL,
+        fakeDesign(empty), FALSE)
+    expect_identical(out$unique_retry_round, c(0L, 0L))
+    expect_identical(out$pair_rank, 1:2)
+})
+
+test_that("the redesign step keeps the old pairs when it finds no new one", {
+    set.seed(2)
+    s <- paste(sample(c("A", "C", "G", "T"), 300, TRUE), collapse = "")
+    g <- DNAStringSet(c(chr1 = s))
+    fe <- GenomicRanges::GRanges("chr1", IRanges::IRanges(1, 300))
+    fe$RE1_side <- "left"; fe$fe_name <- "a"; fe$fe_sequence <- s
+    names(fe) <- "a"
+    bad <- data.frame(fe_name = "a", pair_rank = 1L,
+        READING_PRIMER_SEQUENCE = substr(s, 1, 20),
+        NONREADING_PRIMER_SEQUENCE = substr(s, 200, 220),
+        primer_pair_unique = FALSE)
+    ## Primer3 finds nothing
+    msgs <- testthat::capture_messages(out <- fourCprimeR:::
+        .redesignNonUnique(bad, fe, g, 18, 1, 35, 50, NULL,
+            fakeDesign(bad[0, ]), TRUE))
+    expect_match(msgs, "Redesigning 1 fragment ends")
+    expect_identical(out$unique_retry_round, 0L)
+    ## Primer3 finds only pairs that are again not unique
+    twice <- DNAStringSet(c(chr1 = s, chr2 = substr(s, 1, 30)))
+    msgs <- testthat::capture_messages(out <- fourCprimeR:::
+        .redesignNonUnique(bad, fe, twice, 18, 1, 35, 50, NULL,
+            fakeDesign(bad), TRUE))
+    expect_match(msgs[2], "0 of 1 fragment ends gained a unique primer pair")
+    expect_identical(nrow(out), 1L)
+})
+
+test_that("uniqueOnly drops pairs that are not unique", {
+    p1 <- "ACGTTGCAAGGCTTAGCCATGA"
+    g <- DNAStringSet(c(chr1 = paste0("TT", p1, "TT", p1, "TT")))
+    p <- data.frame(fe_name = c("a", "b"), pair_rank = c(1L, 1L),
+        READING_PRIMER_SEQUENCE = c(p1, "GGGGGGGGGGGGGGGGGGGG"),
+        NONREADING_PRIMER_SEQUENCE = "CCCCCCCCCCCCCCCCCCCC")
+    rownames(p) <- c("x", "y")
+    out <- fourCprimeR:::.uniqueness(p, GenomicRanges::GRanges(), g, 18,
+        redesign = FALSE, uniqueOnly = TRUE, 35, 50, NULL, verbose = FALSE)
+    expect_identical(out$fe_name, "b")
+    expect_identical(rownames(out), "1")
+})

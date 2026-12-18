@@ -11,7 +11,10 @@ The path to \code{primer3_core}, or \code{""} if it cannot be found.
 }
 \description{
 Looks for \code{primer3_core} in the \code{fourCprimeR.primer3} option, the
-\code{PRIMER3_CORE} environment variable and the \code{PATH}.
+\code{PRIMER3_CORE} environment variable and the \code{PATH}. fourCprimeR needs
+Primer3 2.5.0 or later: if the version found is older, or cannot be
+determined, \code{findPrimer3()} warns (once per session for each
+executable).
 }
 \examples{
 findPrimer3()

@@ -38,7 +38,7 @@ unique primers look duplicated.}
 \item{verbose}{Logical; print progress messages.}
 }
 \value{
-\code{primers} with three more columns:
+\code{primers}, as a \code{DataFrame}, with three more columns:
 \code{READING_PRIMER_genome_hits}, \code{NONREADING_PRIMER_genome_hits} (number
 of sites matching the primer's 3' end, counting both strands) and
 \code{primer_pair_unique} (\code{TRUE} when both primers have at most \code{maxHits}

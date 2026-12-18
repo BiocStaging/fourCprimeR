@@ -1,37 +1,49 @@
 Primer3 File - http://primer3.org
 P3_FILE_TYPE=settings
 
+P3_FILE_ID=fourCprimeR default settings for 4C-seq inverse PCR primers
+# The first two lines are the header that Primer3 requires in a settings
+# file. The list of tags started from settings_files/p3_th_settings.txt in
+# the Primer3 source (https://github.com/primer3-org/primer3); its comments
+# were replaced by these, and values changed as listed below. Tag names
+# and value formats are described in the Primer3 manual
+# (https://primer3.org/manual.html).
+# Values are Primer3 2.x defaults, except: Tm 50/55/65 C and max Tm
+# difference 5 C (Krijger et al. 2020; both also set by design4CPrimers),
+# GC 30-70% and mononucleotide runs <= 4 nt (Splinter et al. 2012), max
+# hairpin Tm 40 C (10 C below the minimum primer Tm), primer length
+# 18-23 nt, max 3' end stability 9, min 3' distance 3 between returned
+# primers, and thermodynamic template alignment on (mispriming on the
+# fragment end).
+
+# General
 PRIMER_FIRST_BASE_INDEX=1
 PRIMER_TASK=generic
-P3_FILE_ID=fourCprimeR default settings for 4C-seq inverse PCR primers
-# Primer3 2.x defaults, except: Tm 50/55/65 C and max Tm difference 5 C
-# (Krijger et al. 2020; both also set by design4CPrimers), GC 30-70% and
-# mononucleotide runs <= 4 nt (Splinter et al. 2012), max hairpin Tm 40 C
-# (10 C below the minimum primer
-# Tm, the rule behind Primer3's 47 C default), primer length 18-23 nt,
-# max 3' end stability 9, min 3' distance 3 between returned primers,
-# and thermodynamic template alignment on (mispriming on the fragment end).
 PRIMER_MIN_THREE_PRIME_DISTANCE=3
 PRIMER_EXPLAIN_FLAG=1
 
-# Put something reasonable for PRIMER_MISPRIMING_LIBRARY depending
-# on the species you are designing primers for.
+# No mispriming library: genome-wide uniqueness is checked separately
+# (checkPrimerSpecificity)
 PRIMER_MISPRIMING_LIBRARY=
 PRIMER_MAX_LIBRARY_MISPRIMING=12.00
 PRIMER_PAIR_MAX_LIBRARY_MISPRIMING=20.00
 
+# Number of pairs returned and product size (design4CPrimers sets the
+# product size for each fragment end)
 PRIMER_PRODUCT_SIZE_RANGE=300-400 401-500 501-600 601-700 701-850 851-1001
 PRIMER_NUM_RETURN=5
 PRIMER_MAX_END_STABILITY=9.0
-#
+
+# Secondary structure and dimers (thermodynamic, deg C)
 PRIMER_MAX_SELF_ANY_TH=47.00
 PRIMER_MAX_SELF_END_TH=47.00
 PRIMER_PAIR_MAX_COMPL_ANY_TH=47.00
 PRIMER_PAIR_MAX_COMPL_END_TH=47.00
-
 PRIMER_MAX_HAIRPIN_TH=40.00
 PRIMER_MAX_TEMPLATE_MISPRIMING_TH=47.00
 PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING_TH=47.00
+
+# Primer length and melting temperature (deg C)
 PRIMER_MIN_SIZE=18
 PRIMER_OPT_SIZE=20
 PRIMER_MAX_SIZE=23
@@ -40,33 +52,27 @@ PRIMER_OPT_TM=55.0
 PRIMER_MAX_TM=65.0
 PRIMER_PAIR_MAX_DIFF_TM=5.0
 
-# PRIMER_TM_FORMULA=1 means use the SantaLucia parameters (Proc Natl Acad Sci 95:1460-65)
+# Tm and thermodynamics: SantaLucia 1998 nearest-neighbour parameters and
+# salt correction
 PRIMER_TM_FORMULA=1
-
-# PRIMER_SALT_CORRECTIONS=1 means used the salt correction in SantaLucia et al 1998
 PRIMER_SALT_CORRECTIONS=1
 
+# PCR conditions: monovalent cations and Mg2+ (mM), dNTPs (mM), oligo (nM)
 PRIMER_SALT_MONOVALENT=50.0
 PRIMER_INTERNAL_SALT_MONOVALENT=50.0
-
-# Millimolar conc of MgCl+2
 PRIMER_SALT_DIVALENT=1.5
 PRIMER_INTERNAL_SALT_DIVALENT=1.5
-
-# Millimolar conc of dNTPs
 PRIMER_DNTP_CONC=0.6
-
-# Correct, 0, since we are assuming
-# no dNTP's present when hybridizing.
 PRIMER_INTERNAL_DNTP_CONC=0.0
-
 PRIMER_DNA_CONC=50.0
 PRIMER_INTERNAL_DNA_CONC=50.0
 
+# Thermodynamic alignment of primers and of primers to the template
 PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=1
 PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT=1
 PRIMER_LOWERCASE_MASKING=0
-#
+
+# Composition
 PRIMER_MIN_GC=30.0
 PRIMER_MAX_GC=70.0
 PRIMER_MAX_NS_ACCEPTED=0
@@ -77,6 +83,7 @@ PRIMER_LIBERAL_BASE=1
 PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS=0
 PRIMER_PICK_ANYWAY=0
 
+# Penalty weights for single primers
 PRIMER_WT_TM_LT=1.0
 PRIMER_WT_TM_GT=1.0
 PRIMER_WT_SIZE_LT=1.0
@@ -93,6 +100,8 @@ PRIMER_WT_END_QUAL=0.0
 PRIMER_WT_POS_PENALTY=0.0
 PRIMER_WT_END_STABILITY=0.0
 PRIMER_WT_TEMPLATE_MISPRIMING_TH=0.0
+
+# Penalty weights for primer pairs
 PRIMER_PAIR_WT_PRODUCT_SIZE_LT=0.0
 PRIMER_PAIR_WT_PRODUCT_SIZE_GT=0.0
 PRIMER_PAIR_WT_PRODUCT_TM_LT=0.0

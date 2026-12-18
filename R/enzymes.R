@@ -14,9 +14,12 @@
 #' or as an enzyme name from `knownEnzymes()` (case is ignored), so
 #' `makeEnzymePairs(firstCutter = "HindIII", secondCutter = "DpnII")` and
 #' `makeEnzymePairs(firstCutter = "AAGCTT", secondCutter = "GATC")` give the
-#' same pair. Enzymes with a 6 bp site, such as HindIII or EcoRI, cut on
-#' average every 4 kb, so as a first cutter they usually need a larger
-#' `distanceTolerated` than the default 1 kb.
+#' same pair. Recognition sites must be palindromic (read the same on both
+#' strands, as for the enzymes used in 4C-seq): fragment ends are found on
+#' the plus strand only, so other sites are rejected. Enzymes with a 6 bp
+#' site, such as HindIII or EcoRI, cut on average every 4 kb, so as a first
+#' cutter they usually need a larger `distanceTolerated` than the default
+#' 1 kb.
 #'
 #' @param name Character vector of pair names (for example `"DpnII_BfaI"`).
 #'     By default, the two cutters as given, joined by `"_"`.
@@ -58,6 +61,13 @@ makeEnzymePairs <- function(name = paste(firstCutter, secondCutter, sep = "_"),
     if (!all(grepl("^[ACGTRYSWKMBDHVN]+$", motifs)))
         stop("enzymes must be DNA recognition sequences (IUPAC codes ",
             "allowed) or names from knownEnzymes()")
+    notPalindromic <- unique(motifs[!.isPalindromicSite(motifs)])
+    if (length(notPalindromic))
+        stop("recognition site(s) not palindromic: ",
+            paste(notPalindromic, collapse = ", "), ". fourCprimeR supports ",
+            "enzymes whose site reads the same on both strands (such as ",
+            "GATC or GANTC), as used for 4C-seq; it does not search the ",
+            "minus strand for other sites")
     if (anyDuplicated(name))
         stop("enzyme pair names must be unique")
     data.frame(name = name, firstCutter = firstCutter,
@@ -73,13 +83,40 @@ knownEnzymes <- function() {
         BglII = "AGATCT", BamHI = "GGATCC", XbaI = "TCTAGA")
 }
 
-## Enzyme names (any case) become their sites; sequences are upper-cased.
+#' Whether recognition sites read the same on both strands
+#'
+#' A site is palindromic if it equals its reverse complement, IUPAC codes
+#' included (GANTC is, GAGTC is not). Fragment ends are found by searching
+#' the plus strand only, which finds every site of a palindromic enzyme.
+#' @param sites Character vector of upper-case IUPAC sequences.
+#' @return A logical vector.
+#' @noRd
+.isPalindromicSite <- function(sites) {
+    as.character(reverseComplement(DNAStringSet(sites))) == sites
+}
+
+#' Turn enzyme names into recognition sites
+#'
+#' Names from [knownEnzymes()] (any case) become their sites; sequences are
+#' upper-cased.
+#' @param x Character vector of enzyme names or sequences.
+#' @return A character vector of recognition sites.
+#' @noRd
 .enzymeSite <- function(x) {
     known <- knownEnzymes()
     i <- match(tolower(x), tolower(names(known)))
     ifelse(is.na(i), toupper(x), unname(known[i]))
 }
 
+#' Validate an enzyme pair table
+#'
+#' Rebuilds the table with [makeEnzymePairs()], so enzyme names become
+#' recognition sites and invalid or non-palindromic sites are rejected. Pairs
+#' without a `name` column are named after their cutters.
+#' @param enzymePairs A `data.frame` with columns `firstCutter`,
+#'     `secondCutter` and optionally `name`.
+#' @return A `data.frame` as returned by [makeEnzymePairs()].
+#' @noRd
 .checkEnzymePairs <- function(enzymePairs) {
     needed <- c("firstCutter", "secondCutter")
     if (!is.data.frame(enzymePairs) || !all(needed %in% names(enzymePairs)))

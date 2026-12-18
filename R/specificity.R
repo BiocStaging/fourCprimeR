@@ -26,7 +26,7 @@
 #'     unique primers look duplicated.
 #' @param verbose Logical; print progress messages.
 #'
-#' @return `primers` with three more columns:
+#' @return `primers`, as a `DataFrame`, with three more columns:
 #'     `READING_PRIMER_genome_hits`, `NONREADING_PRIMER_genome_hits` (number
 #'     of sites matching the primer's 3' end, counting both strands) and
 #'     `primer_pair_unique` (`TRUE` when both primers have at most `maxHits`
@@ -44,6 +44,19 @@
 checkPrimerSpecificity <- function(primers, genome, threePrimeLength = 18,
     maxHits = 1, chromosomes = NULL, verbose = TRUE) {
     stopifnot(threePrimeLength >= 8, maxHits >= 1)
+    .toDataFrame(.specificity(.toPlain(primers), genome, threePrimeLength,
+        maxHits, chromosomes, verbose))
+}
+
+#' The work of checkPrimerSpecificity(), on a data.frame
+#'
+#' @param primers A `data.frame` of primer pairs.
+#' @param genome,threePrimeLength,maxHits,chromosomes,verbose See
+#'     [checkPrimerSpecificity()].
+#' @return `primers` with the three uniqueness columns added.
+#' @noRd
+.specificity <- function(primers, genome, threePrimeLength = 18,
+    maxHits = 1, chromosomes = NULL, verbose = TRUE) {
     if (nrow(primers) == 0) {
         primers$READING_PRIMER_genome_hits <- integer(0)
         primers$NONREADING_PRIMER_genome_hits <- integer(0)
@@ -78,9 +91,16 @@ checkPrimerSpecificity <- function(primers, genome, threePrimeLength = 18,
     primers
 }
 
-## Exact matches of each pattern on both strands of the given sequences.
-## A palindromic pattern matches both strands at the same site, so it is
-## counted once per site.
+#' Count exact genome matches of DNA patterns
+#'
+#' Counts matches on both strands of the given sequences. A palindromic
+#' pattern matches both strands at the same site, so it is counted once per
+#' site.
+#' @param patterns Character vector of unique DNA patterns.
+#' @param genome A `BSgenome` or a named `DNAStringSet`.
+#' @param chromosomes Names of the sequences to search.
+#' @return An integer vector of match counts, named by pattern.
+#' @noRd
 .countGenomeHits <- function(patterns, genome, chromosomes) {
     n <- setNames(integer(length(patterns)), patterns)
     for (w in unique(nchar(patterns))) {
@@ -101,13 +121,27 @@ checkPrimerSpecificity <- function(primers, genome, threePrimeLength = 18,
     n
 }
 
-## Fragment ends where every primer pair includes a primer that is not
-## unique get one more Primer3 run in which no primer may have a non-unique
-## 3' end: every 3'-terminal `threePrimeLength`-mer that a primer in either
-## window could end with is counted in the genome, the 3'-end bases of the
-## non-unique ones are written in lower case, and Primer3's lower-case
-## masking rejects primers ending on them. The unique pairs found are added
-## after the fragment end's existing pairs (column `unique_retry_round` = 1).
+#' Redesign primers for fragment ends without a unique primer pair
+#'
+#' Fragment ends where every primer pair includes a primer that is not
+#' unique get one more Primer3 run in which no primer may have a non-unique
+#' 3' end: every 3'-terminal `threePrimeLength`-mer that a primer in either
+#' window could end with is counted in the genome, the 3'-end bases of the
+#' non-unique ones are written in lower case, and Primer3's lower-case
+#' masking rejects primers ending on them. The unique pairs found are added
+#' after the fragment end's existing pairs (column `unique_retry_round` = 1).
+#' @param primers A primer table from [checkPrimerSpecificity()].
+#' @param fragEnds The `GRanges` of fragment ends.
+#' @param genome A resolved genome.
+#' @param threePrimeLength,maxHits,chromosomes See
+#'     [checkPrimerSpecificity()].
+#' @param distanceReading,distanceNonreading See [designPrimers()].
+#' @param design Function that designs primers for a `GRanges` of fragment
+#'     ends with masking.
+#' @param verbose Logical; print progress messages.
+#' @return `primers` with column `unique_retry_round` and any new unique
+#'     pairs.
+#' @noRd
 .redesignNonUnique <- function(primers, fragEnds, genome, threePrimeLength,
     maxHits, distanceReading, distanceNonreading, chromosomes, design,
     verbose) {
@@ -123,7 +157,7 @@ checkPrimerSpecificity <- function(primers, genome, threePrimeLength = 18,
         distanceReading, distanceNonreading, chromosomes)
     new <- design(fe)
     if (nrow(new) == 0) return(primers)
-    new <- checkPrimerSpecificity(new, genome, threePrimeLength, maxHits,
+    new <- .specificity(new, genome, threePrimeLength, maxHits,
         chromosomes, verbose = FALSE)
     new <- new[new$primer_pair_unique, , drop = FALSE]
     if (verbose)
@@ -141,11 +175,22 @@ checkPrimerSpecificity <- function(primers, genome, threePrimeLength = 18,
     primers
 }
 
-## fe_sequence in upper case except the bases where a primer's 3' end would
-## give a non-unique 3'-terminal k-mer. Primer3 LEFT primers (plus strand)
-## sit at the right end of the fragment end within its window and end on
-## their last base; RIGHT primers (minus strand) sit at the left end and end
-## on their first base, so their k-mer is the reverse complement.
+#' Mask bases where a primer would end in a non-unique k-mer
+#'
+#' Writes `fe_sequence` in upper case except the bases where a primer's 3'
+#' end would give a non-unique 3'-terminal k-mer. Primer3 LEFT primers (plus
+#' strand) sit at the right end of the fragment end within its window and end
+#' on their last base; RIGHT primers (minus strand) sit at the left end and
+#' end on their first base, so their k-mer is the reverse complement.
+#' @param fragEnds A `GRanges` of fragment ends.
+#' @param genome A resolved genome.
+#' @param k Length of the 3'-terminal k-mer.
+#' @param maxHits Highest number of genome matches for a k-mer to be unique.
+#' @param distanceReading,distanceNonreading See [designPrimers()].
+#' @param chromosomes Names of the sequences to search, or `NULL` for all
+#'     without an underscore.
+#' @return `fragEnds` with the masked `fe_sequence`.
+#' @noRd
 .maskNonUnique <- function(fragEnds, genome, k, maxHits, distanceReading,
     distanceNonreading, chromosomes) {
     seqs <- toupper(fragEnds$fe_sequence)
@@ -178,12 +223,25 @@ checkPrimerSpecificity <- function(primers, genome, threePrimeLength = 18,
     fragEnds
 }
 
-## The uniqueness steps of design4CPrimers(): count genome matches, redesign
-## fragment ends without a unique pair, and drop non-unique pairs if asked.
+#' Uniqueness steps of design4CPrimers()
+#'
+#' Counts genome matches, redesigns fragment ends without a unique pair, and
+#' drops non-unique pairs if asked.
+#' @param primers A primer table from [designPrimers()].
+#' @param fragEnds The `GRanges` of fragment ends.
+#' @param genome A resolved genome.
+#' @param threePrimeLength See [checkPrimerSpecificity()].
+#' @param redesign Logical; run `.redesignNonUnique()`.
+#' @param uniqueOnly Logical; drop non-unique primer pairs.
+#' @param distanceReading,distanceNonreading See [designPrimers()].
+#' @param design Function passed to `.redesignNonUnique()`.
+#' @param verbose Logical; print progress messages.
+#' @return The primer table with the uniqueness columns.
+#' @noRd
 .uniqueness <- function(primers, fragEnds, genome, threePrimeLength,
     redesign, uniqueOnly, distanceReading, distanceNonreading, design,
     verbose) {
-    primers <- checkPrimerSpecificity(primers, genome, threePrimeLength,
+    primers <- .specificity(primers, genome, threePrimeLength,
         verbose = verbose)
     if (redesign)
         primers <- .redesignNonUnique(primers, fragEnds, genome,

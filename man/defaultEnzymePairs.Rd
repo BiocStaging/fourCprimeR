@@ -48,9 +48,12 @@ Each cutter can be given as a recognition sequence (IUPAC codes allowed)
 or as an enzyme name from \code{knownEnzymes()} (case is ignored), so
 \code{makeEnzymePairs(firstCutter = "HindIII", secondCutter = "DpnII")} and
 \code{makeEnzymePairs(firstCutter = "AAGCTT", secondCutter = "GATC")} give the
-same pair. Enzymes with a 6 bp site, such as HindIII or EcoRI, cut on
-average every 4 kb, so as a first cutter they usually need a larger
-\code{distanceTolerated} than the default 1 kb.
+same pair. Recognition sites must be palindromic (read the same on both
+strands, as for the enzymes used in 4C-seq): fragment ends are found on
+the plus strand only, so other sites are rejected. Enzymes with a 6 bp
+site, such as HindIII or EcoRI, cut on average every 4 kb, so as a first
+cutter they usually need a larger \code{distanceTolerated} than the default
+1 kb.
 }
 \examples{
 defaultEnzymePairs()

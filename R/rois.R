@@ -71,8 +71,13 @@ readROIs <- function(file, header = FALSE) {
     tab
 }
 
-## BED: columns 2 and 3 are whole numbers. In the fourCprimeR format
-## column 2 holds chr:start-end, so the two cannot be confused.
+#' Whether ROI file lines are in BED format
+#'
+#' BED lines have whole numbers in columns 2 and 3. In the fourCprimeR format
+#' column 2 holds chr:start-end, so the two cannot be confused.
+#' @param lines Non-empty, non-comment lines of the ROI file.
+#' @return `TRUE` or `FALSE`.
+#' @noRd
 .isBed <- function(lines) {
     f <- strsplit(lines, "\t", fixed = TRUE)
     if (any(lengths(f) < 3)) return(FALSE)
@@ -81,6 +86,13 @@ readROIs <- function(file, header = FALSE) {
     num(2) && num(3)
 }
 
+#' Read ROIs from BED lines
+#'
+#' Converts 0-based starts to 1-based coordinates and names unnamed ROIs
+#' `chr:start-end`.
+#' @param lines BED lines.
+#' @return A `data.frame` with columns `ROI_name` and `coordinates`.
+#' @noRd
 .readBedROIs <- function(lines) {
     f <- strsplit(lines, "\t", fixed = TRUE)
     col <- function(i) trimws(vapply(f, function(x)
@@ -137,6 +149,12 @@ prepareROIs <- function(rois, distanceTolerated = 1000) {
     gr
 }
 
+#' Parse ROI coordinates
+#'
+#' Accepts `chr:start-end` or `chr:position`, with commas and spaces ignored.
+#' @param coordinates Character vector of coordinates.
+#' @return A `GRanges`.
+#' @noRd
 .parseCoordinates <- function(coordinates) {
     coords <- gsub("[,[:space:]]", "", coordinates)
     pattern <- "^(.+):([0-9]+)(-([0-9]+))?$"
@@ -199,11 +217,21 @@ resolveGenome <- function(genome) {
     g
 }
 
+#' Sequence lengths of a genome
+#' @param genome A `BSgenome` or a named `DNAStringSet`.
+#' @return A named vector of sequence lengths.
+#' @noRd
 .genomeSeqlengths <- function(genome) {
     if (is(genome, "BSgenome")) seqlengths(genome)
     else setNames(width(genome), names(genome))
 }
 
+#' Extract a genome region as a string
+#' @param genome A `BSgenome` or a named `DNAStringSet`.
+#' @param chrom Sequence name.
+#' @param start,end 1-based start and end of the region.
+#' @return A character string of the plus-strand sequence.
+#' @noRd
 .getSequence <- function(genome, chrom, start, end) {
     if (is(genome, "BSgenome")) {
         gr <- GRanges(chrom, IRanges(start, end))

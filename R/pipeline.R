@@ -29,7 +29,7 @@
 #'   \item{rois}{`GRanges` of the ROIs.}
 #'   \item{fragmentEnds}{`GRanges` of fragment ends for which primers were
 #'     found.}
-#'   \item{primers}{`data.frame` of primer pairs, see [designPrimers()] and
+#'   \item{primers}{`DataFrame` of primer pairs, see [designPrimers()] and
 #'     [checkPrimerSpecificity()]; with `checkSpecificity = TRUE` also
 #'     `unique_retry_round` (1 for pairs added by `redesignNonUnique`,
 #'     else 0).}
@@ -71,9 +71,9 @@ design4CPrimers <- function(rois, genome, enzymePairs = defaultEnzymePairs(),
     enzymePairs <- .checkEnzymePairs(enzymePairs)
     fe <- findFragmentEnds(rois, genome, enzymePairs, minFragWidth,
         verbose = verbose)
-    primers <- designPrimers(fe, distanceReading, distanceNonreading,
-        tmRange, maxTmDifference, primer3, settingsFile, tails,
-        readingPrimerAtRE1, verbose)
+    primers <- .design(fe, distanceReading, distanceNonreading, tmRange,
+        maxTmDifference, primer3, settingsFile, tails, readingPrimerAtRE1,
+        verbose)
     if (checkSpecificity) {
         design <- function(f) .designPrimers(f, distanceReading,
             distanceNonreading, tmRange, maxTmDifference, primer3,
@@ -91,7 +91,7 @@ design4CPrimers <- function(rois, genome, enzymePairs = defaultEnzymePairs(),
             if (length(shared)) paste(shared, collapse = ", ") else "none")
     list(rois = rois,
         fragmentEnds = fe[fe$fe_name %in% primers$fe_name],
-        primers = primers,
+        primers = .toDataFrame(primers),
         primerRanges = primerRanges(primers),
         enzymePairs = enzymePairs,
         enzymePairSummary = summary,
@@ -170,10 +170,43 @@ writeResults <- function(result, prefix, ordering = TRUE, enzymePair = NULL,
     invisible(files)
 }
 
+#' Write a `GRanges` as a BED file
+#' @param gr A `GRanges`.
+#' @param name Names for the BED name column.
+#' @param file Path of the file to write.
+#' @param strands Strands for the BED strand column (`"*"` is written as
+#'     `"."`).
+#' @return `NULL`, invisibly; called for its side effect.
+#' @noRd
 .writeBed <- function(gr, name, file, strands = as.character(strand(gr))) {
     strands[strands == "*"] <- "."
     df <- data.frame(as.character(seqnames(gr)), start(gr) - 1, end(gr),
         name, 0, strands)
     write.table(df, file, sep = "\t", quote = FALSE, row.names = FALSE,
         col.names = FALSE)
+}
+
+#' Convert tables to S4Vectors DataFrames
+#'
+#' The exported functions return primer tables as `DataFrame`s; internally
+#' the package works on `data.frame`s. `.toDataFrame()` converts every
+#' `data.frame` in `x` (a table, or a list of tables and other elements,
+#' recursively); `.toPlain()` does the reverse, so that functions accept
+#' either kind of table.
+#' @param x A table or a list.
+#' @return `x` with its tables converted.
+#' @noRd
+.toDataFrame <- function(x) {
+    if (is.data.frame(x))
+        return(S4Vectors::DataFrame(x, check.names = FALSE))
+    if (is.list(x)) x[] <- lapply(x, .toDataFrame)
+    x
+}
+
+#' @rdname dot-toDataFrame
+#' @noRd
+.toPlain <- function(x) {
+    if (is(x, "DataFrame")) return(as.data.frame(x, optional = TRUE))
+    if (is.list(x) && !is.data.frame(x)) x[] <- lapply(x, .toPlain)
+    x
 }

@@ -98,7 +98,7 @@ A list with elements
 \item{rois}{\code{GRanges} of the ROIs.}
 \item{fragmentEnds}{\code{GRanges} of fragment ends for which primers were
 found.}
-\item{primers}{\code{data.frame} of primer pairs, see \code{\link[=designPrimers]{designPrimers()}} and
+\item{primers}{\code{DataFrame} of primer pairs, see \code{\link[=designPrimers]{designPrimers()}} and
 \code{\link[=checkPrimerSpecificity]{checkPrimerSpecificity()}}; with \code{checkSpecificity = TRUE} also
 \code{unique_retry_round} (1 for pairs added by \code{redesignNonUnique},
 else 0).}

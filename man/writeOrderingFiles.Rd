@@ -24,7 +24,7 @@ writeOrderingFiles(
 \item{tails}{Adapter tails, see \code{\link[=adapterTails]{adapterTails()}}.}
 }
 \value{
-Invisibly, the order sheet as a \code{data.frame}.
+Invisibly, the order sheet as a \code{DataFrame}.
 }
 \description{
 Writes a human-readable text file that explains exactly which reading and

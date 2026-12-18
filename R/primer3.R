@@ -19,7 +19,10 @@ adapterTails <- function() {
 #' Locate the Primer3 executable
 #'
 #' Looks for `primer3_core` in the `fourCprimeR.primer3` option, the
-#' `PRIMER3_CORE` environment variable and the `PATH`.
+#' `PRIMER3_CORE` environment variable and the `PATH`. fourCprimeR needs
+#' Primer3 2.5.0 or later: if the version found is older, or cannot be
+#' determined, `findPrimer3()` warns (once per session for each
+#' executable).
 #'
 #' @return The path to `primer3_core`, or `""` if it cannot be found.
 #' @examples
@@ -29,7 +32,56 @@ findPrimer3 <- function() {
     candidates <- c(getOption("fourCprimeR.primer3", ""),
         Sys.getenv("PRIMER3_CORE"), Sys.which("primer3_core"))
     candidates <- candidates[nzchar(candidates) & file.exists(candidates)]
-    if (length(candidates)) unname(candidates[1]) else ""
+    if (length(candidates) == 0) return("")
+    path <- unname(candidates[1])
+    .checkPrimer3Version(path)
+    path
+}
+
+## Versions already checked in this session, by executable path.
+.primer3Checked <- new.env(parent = emptyenv())
+
+#' Version of a Primer3 executable
+#'
+#' @param path Path to `primer3_core`.
+#' @return A `package_version`, or `NULL` if `primer3_core -about` does not
+#'     report one.
+#' @noRd
+.primer3Version <- function(path) {
+    about <- tempfile(fileext = ".txt")
+    on.exit(unlink(about))
+    ## written to a file, so a non-zero exit status gives no R warning
+    ok <- tryCatch({
+        system2(path, "-about", stdout = about, stderr = about)
+        TRUE
+    }, error = function(e) FALSE)
+    out <- if (ok && file.exists(about)) readLines(about, warn = FALSE) else
+        character(0)
+    m <- regmatches(out, regexpr("[0-9]+\\.[0-9]+(\\.[0-9]+)?", out))
+    if (length(m)) package_version(m[1]) else NULL
+}
+
+#' Warn if a Primer3 executable is older than fourCprimeR needs
+#'
+#' Checks each executable once per session.
+#' @param path Path to `primer3_core`.
+#' @param minimum Oldest supported Primer3 version.
+#' @return The version found (a `package_version` or `NULL`), invisibly.
+#' @noRd
+.checkPrimer3Version <- function(path, minimum = "2.5.0") {
+    if (exists(path, envir = .primer3Checked, inherits = FALSE))
+        return(invisible(get(path, envir = .primer3Checked)))
+    v <- .primer3Version(path)
+    assign(path, v, envir = .primer3Checked)
+    if (is.null(v)) {
+        warning("could not determine the version of Primer3 at ", path,
+            "; fourCprimeR needs Primer3 >= ", minimum, call. = FALSE)
+    } else if (v < minimum) {
+        warning("Primer3 ", v, " found at ", path, "; fourCprimeR needs ",
+            "Primer3 >= ", minimum, ", and older versions may fail or give ",
+            "different primers", call. = FALSE)
+    }
+    invisible(v)
 }
 
 #' Design reading and non-reading primers with Primer3
@@ -61,7 +113,7 @@ findPrimer3 <- function() {
 #'     pair, otherwise fall back to the window.
 #' @param verbose Logical; print progress messages.
 #'
-#' @return A `data.frame` with one row per primer pair. Key columns:
+#' @return A `DataFrame` with one row per primer pair. Key columns:
 #'     `primer_name`, `READING_PRIMER_SEQUENCE`,
 #'     `READING_PRIMER_SEQUENCE_WITH_OVERHANG`, `NONREADING_PRIMER_SEQUENCE`,
 #'     `NONREADING_PRIMER_SEQUENCE_WITH_OVERHANG` (all 5'->3', ready to
@@ -88,20 +140,49 @@ designPrimers <- function(fragEnds, distanceReading = 35,
         "primer3_settings.txt", package = "fourCprimeR"),
     tails = adapterTails(), readingPrimerAtRE1 = c("prefer", "force", "free"),
     verbose = TRUE) {
-    readingPrimerAtRE1 <- match.arg(readingPrimerAtRE1)
+    .toDataFrame(.design(fragEnds, distanceReading, distanceNonreading,
+        tmRange, maxTmDifference, primer3, settingsFile, tails,
+        readingPrimerAtRE1, verbose))
+}
+
+#' The work of designPrimers(), returning a data.frame
+#'
+#' @param fragEnds,distanceReading,distanceNonreading,tmRange See
+#'     [designPrimers()].
+#' @param maxTmDifference,primer3,settingsFile,tails See [designPrimers()].
+#' @param readingPrimerAtRE1,verbose See [designPrimers()].
+#' @return A `data.frame` with one row per primer pair.
+#' @noRd
+.design <- function(fragEnds, distanceReading, distanceNonreading, tmRange,
+    maxTmDifference, primer3, settingsFile, tails, readingPrimerAtRE1,
+    verbose) {
+    readingPrimerAtRE1 <- match.arg(readingPrimerAtRE1,
+        c("prefer", "force", "free"))
     .designPrimers(fragEnds, distanceReading, distanceNonreading, tmRange,
         maxTmDifference, primer3, settingsFile, tails, readingPrimerAtRE1,
         verbose)
 }
 
-## `mask = TRUE`: Primer3 rejects primers whose 3' end falls on a lower-case
-## base of fe_sequence (PRIMER_LOWERCASE_MASKING); see .maskNonUnique.
+#' Design reading and non-reading primers
+#'
+#' Does the work of [designPrimers()], with `readingPrimerAtRE1` already
+#' matched. With `mask = TRUE`, Primer3 rejects primers whose 3' end falls on
+#' a lower-case base of `fe_sequence` (PRIMER_LOWERCASE_MASKING); see
+#' `.maskNonUnique()`.
+#' @param fragEnds,distanceReading,distanceNonreading,tmRange See
+#'     [designPrimers()].
+#' @param maxTmDifference,primer3,settingsFile,tails See [designPrimers()].
+#' @param readingPrimerAtRE1,verbose See [designPrimers()].
+#' @param mask Logical; use Primer3 lower-case masking.
+#' @return A primer table as described in [designPrimers()].
+#' @noRd
 .designPrimers <- function(fragEnds, distanceReading, distanceNonreading,
     tmRange, maxTmDifference, primer3, settingsFile, tails,
     readingPrimerAtRE1, verbose, mask = FALSE) {
     if (!nzchar(primer3) || !file.exists(primer3))
         stop("primer3_core not found; install Primer3 (>= 2.5.0) and put it ",
             "on the PATH or pass its location with 'primer3'")
+    .checkPrimer3Version(primer3)
     if (length(tmRange) != 3) stop("'tmRange' must have length 3")
     run <- function(fe, force) .runPrimer3(fe, distanceReading,
         distanceNonreading, tmRange, maxTmDifference, primer3, settingsFile,
@@ -118,6 +199,16 @@ designPrimers <- function(fragEnds, distanceReading = 35,
     res
 }
 
+#' Run Primer3 once on a set of fragment ends
+#' @param fragEnds,distanceReading,distanceNonreading,tmRange See
+#'     [designPrimers()].
+#' @param maxTmDifference,primer3,settingsFile,tails See [designPrimers()].
+#' @param forceRE1 Logical; the reading primer must end with the RE1 site.
+#' @param verbose Logical; print progress messages.
+#' @param mask Logical; use Primer3 lower-case masking.
+#' @return A primer table with column `reading_primer_mode`; empty if no
+#'     primers were found.
+#' @noRd
 .runPrimer3 <- function(fragEnds, distanceReading, distanceNonreading,
     tmRange, maxTmDifference, primer3, settingsFile, tails, forceRE1,
     verbose, mask = FALSE) {
@@ -132,10 +223,7 @@ designPrimers <- function(fragEnds, distanceReading = 35,
     writeLines(unlist(records), input)
     if (verbose) message("Running Primer3 on ", length(records),
         " fragment ends", if (forceRE1) " (reading primer ending at RE1)")
-    status <- system2(primer3, c("--p3_settings_file", shQuote(settingsFile),
-        shQuote(input)), stdout = output, stderr = FALSE)
-    if (!identical(as.integer(status), 0L) && !file.exists(output))
-        stop("Primer3 failed with exit status ", status)
+    .callPrimer3(primer3, settingsFile, input, output)
     raw <- .parsePrimer3Output(readLines(output))
     tabs <- lapply(names(raw), function(id)
         .orientPrimers(raw[[id]], fragEnds[id], tails, distanceReading,
@@ -148,6 +236,34 @@ designPrimers <- function(fragEnds, distanceReading = 35,
     res
 }
 
+#' Run primer3_core on a Boulder-IO input file
+#'
+#' Writes Primer3's output to `output`. Problems with single records are
+#' reported by Primer3 in the output (`PRIMER_ERROR`) and turned into
+#' warnings by `.parsePrimer3Output()`; a non-zero exit status means
+#' Primer3 failed as a whole, and becomes an error that includes Primer3's
+#' messages on stderr.
+#' @param primer3 Path to `primer3_core`.
+#' @param settingsFile Primer3 settings file.
+#' @param input,output Paths of the input and output files.
+#' @return `NULL`, invisibly; called for its side effect.
+#' @noRd
+.callPrimer3 <- function(primer3, settingsFile, input, output) {
+    errFile <- tempfile(fileext = ".txt")
+    on.exit(unlink(errFile))
+    status <- system2(primer3, c("--p3_settings_file",
+        shQuote(settingsFile), shQuote(input)), stdout = output,
+        stderr = errFile)
+    if (!identical(as.integer(status), 0L)) {
+        err <- if (file.exists(errFile)) readLines(errFile, warn = FALSE)
+        err <- err[nzchar(trimws(err))]
+        stop("Primer3 failed (exit status ", status, ")",
+            if (length(err)) paste0(":\n", paste(err, collapse = "\n")),
+            call. = FALSE)
+    }
+    invisible(NULL)
+}
+
 ## Primer3 sees each fragment end as the 4C circle joins it: the RE2-end
 ## part, a spacer of Ns, then the RE1-end part (or the mirror image). The two
 ## outward 4C primers then form an ordinary Primer3 pair across the spacer,
@@ -156,6 +272,18 @@ designPrimers <- function(fragEnds, distanceReading = 35,
 ## strand), Primer3 RIGHT the primer at its left end (minus strand).
 .spacerLength <- 100L
 
+#' Build Primer3 Boulder-IO input records for fragment ends
+#'
+#' Each template is the fragment end rotated around a spacer of Ns, as
+#' described above `.spacerLength`.
+#' @param fragEnds A `GRanges` of fragment ends.
+#' @param distanceReading,distanceNonreading,tmRange,maxTmDifference See
+#'     [designPrimers()].
+#' @param forceRE1 Logical; the reading primer must end with the RE1 site.
+#' @param mask Logical; use Primer3 lower-case masking.
+#' @return A list with one character vector of Boulder-IO lines per fragment
+#'     end; `NULL` for fragment ends too short for both primer windows.
+#' @noRd
 .primer3Records <- function(fragEnds, distanceReading, distanceNonreading,
     tmRange, maxTmDifference, forceRE1 = FALSE, mask = FALSE) {
     lapply(seq_along(fragEnds), function(i) {
@@ -194,8 +322,15 @@ designPrimers <- function(fragEnds, distanceReading = 35,
     })
 }
 
-## Split Primer3 Boulder-IO output into one data.frame per sequence id,
-## with one row per returned primer pair and Primer3 tag names as columns.
+#' Parse Primer3 Boulder-IO output
+#'
+#' Splits the output into one data.frame per sequence id, with one row per
+#' returned primer pair and Primer3 tag names as columns. Records with a
+#' `PRIMER_ERROR` give a warning.
+#' @param lines Lines of Primer3 output.
+#' @return A named list of `data.frame`s; sequences without primer pairs are
+#'     left out.
+#' @noRd
 .parsePrimer3Output <- function(lines) {
     recordEnd <- which(lines == "=")
     starts <- c(1, head(recordEnd, -1) + 1)
@@ -220,6 +355,13 @@ designPrimers <- function(fragEnds, distanceReading = 35,
     out[!vapply(out, is.null, logical(1))]
 }
 
+#' Extract one primer pair from a parsed Primer3 record
+#' @param i Zero-based index of the primer pair.
+#' @param vals Named character vector of the record's Primer3 tags.
+#' @return A one-row `data.frame` with `pair_rank`, the primer sequences,
+#'     positions and lengths, and the pair's other Primer3 tags (numbers
+#'     converted to numeric) with the index removed from their names.
+#' @noRd
 .primerPairFields <- function(i, vals) {
     pat <- sprintf("^PRIMER_(LEFT|RIGHT|PAIR)_%d(_|$)", i)
     v <- vals[grepl(pat, names(vals))]
@@ -241,6 +383,12 @@ designPrimers <- function(fragEnds, distanceReading = 35,
         stringsAsFactors = FALSE)
 }
 
+#' Row-bind data.frames with different columns
+#'
+#' Missing columns are filled with `NA`; empty inputs are skipped.
+#' @param dfs A list of `data.frame`s (elements may be `NULL`).
+#' @return A `data.frame`, or an empty primer table if all inputs are empty.
+#' @noRd
 .rbindFill <- function(dfs) {
     ## skip empty results (NULL, list() or a data.frame without rows)
     full <- Filter(function(d) is.data.frame(d) && nrow(d) > 0, dfs)
@@ -254,15 +402,28 @@ designPrimers <- function(fragEnds, distanceReading = 35,
     do.call(rbind, dfs)
 }
 
+#' Reverse complement of DNA sequences
+#' @param x Character vector of DNA sequences.
+#' @return A character vector.
+#' @noRd
 .revComp <- function(x) {
     as.character(reverseComplement(DNAStringSet(x)))
 }
 
-## Convert Primer3 left/right primers into reading/non-reading primers.
-## Primer3 positions are on the rotated template (see .primer3Records);
-## `_pos` columns are converted to fragment-end coordinates: the 3' end of
-## the primer at the left end of the fragment end, and the 3' end of the
-## primer at its right end. The sequences are the oligos to order.
+#' Convert Primer3 left/right primers into reading/non-reading primers
+#'
+#' Primer3 positions are on the rotated template (see `.primer3Records()`);
+#' `_pos` columns are converted to fragment-end coordinates: the 3' end of
+#' the primer at the left end of the fragment end, and the 3' end of the
+#' primer at its right end. Genomic coordinates, the gap to RE1 and the
+#' sequences with adapter tails are added. The sequences are the oligos to
+#' order.
+#' @param df Primer pairs of one fragment end from `.parsePrimer3Output()`.
+#' @param fe The fragment end, a length-1 `GRanges`.
+#' @param tails Adapter tails, see [adapterTails()].
+#' @param distanceReading,distanceNonreading See [designPrimers()].
+#' @return A primer table as described in [designPrimers()].
+#' @noRd
 .orientPrimers <- function(df, fe, tails, distanceReading,
     distanceNonreading) {
     re1Left <- fe$RE1_side == "left"
@@ -310,6 +471,9 @@ designPrimers <- function(fragEnds, distanceReading = 35,
     cbind(front, df)
 }
 
+#' A primer table without rows
+#' @return A `data.frame` with the key primer table columns and no rows.
+#' @noRd
 .emptyPrimerTable <- function() {
     data.frame(primer_name = character(0),
         READING_PRIMER_SEQUENCE = character(0),

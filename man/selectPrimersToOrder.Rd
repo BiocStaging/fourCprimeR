@@ -26,7 +26,7 @@ selected primer pairs (\code{selected}, one row per covered ROI, including
 covered (\code{uncovered}), their best alternatives (\code{alternatives}), and
 \code{additional}: a list with, for each further enzyme pair, its
 \code{enzymePair}, \code{firstCutter}, \code{secondCutter}, \code{selected} and
-\code{uncovered}.
+\code{uncovered}. Tables are \code{DataFrame}s.
 }
 \description{
 Picks one enzyme pair for all regions of interest (ROIs) and, for each
