@@ -53,7 +53,8 @@ primer melting temperature (gene-specific part only).}
 \item{primer3}{Path to the \code{primer3_core} executable.}
 
 \item{settingsFile}{Primer3 settings file. Defaults to the file shipped
-with the package.}
+with the package, which is derived from a Primer3 settings file (see
+the section on Primer3 settings in \code{\link[=designPrimers]{designPrimers()}}).}
 
 \item{tails}{Adapter tails, see \code{\link[=adapterTails]{adapterTails()}}.}
 

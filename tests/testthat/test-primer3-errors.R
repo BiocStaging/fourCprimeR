@@ -83,6 +83,23 @@ test_that("findPrimer3() checks the version of the executable it finds", {
     expect_identical(found, "")
 })
 
+test_that("attaching the package tells the user if Primer3 is missing", {
+    attach <- function() fourCprimeR:::.onAttach(NULL, "fourCprimeR")
+    present <- tempfile()
+    file.create(present)
+    op <- options(fourCprimeR.primer3 = present)
+    env <- Sys.getenv(c("PRIMER3_CORE", "PATH"))
+    on.exit({
+        options(op)
+        do.call(Sys.setenv, as.list(env))
+    })
+    expect_silent(attach())
+    options(fourCprimeR.primer3 = "")
+    Sys.setenv(PRIMER3_CORE = "", PATH = tempfile())
+    expect_message(attach(), "primer3_core was not found",
+        class = "packageStartupMessage")
+})
+
 test_that("a missing Primer3 is reported", {
     fe <- GenomicRanges::GRanges()
     expect_error(designPrimers(fe, primer3 = ""), "primer3_core not found")

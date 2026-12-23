@@ -34,7 +34,8 @@ primer melting temperature (gene-specific part only).}
 \item{primer3}{Path to the \code{primer3_core} executable.}
 
 \item{settingsFile}{Primer3 settings file. Defaults to the file shipped
-with the package.}
+with the package, which is derived from a Primer3 settings file (see
+the section on Primer3 settings in \code{\link[=designPrimers]{designPrimers()}}).}
 
 \item{tails}{Adapter tails, see \code{\link[=adapterTails]{adapterTails()}}.}
 
@@ -66,6 +67,15 @@ within \code{distanceReading} bp of the first-cutter (RE1) site and the
 non-reading primer within \code{distanceNonreading} bp of the second-cutter
 (RE2) site; both point out of the fragment (inverse PCR).
 }
+\section{Primer3 settings}{
+
+The default settings file, \code{primer3_settings.txt}, is derived from
+\code{settings_files/p3_th_settings.txt} in the Primer3 source
+(\url{https://github.com/primer3-org/primer3}), which is distributed under
+the GPL-2.0 license. Its comments were rewritten and some values changed
+for 4C-seq; the header of the file lists the changes.
+}
+
 \examples{
 fa <- system.file("extdata", "EPOR_locus.fa.gz", package = "fourCprimeR")
 roiFile <- system.file("extdata", "example_ROIs.txt",
@@ -76,4 +86,13 @@ if (nzchar(findPrimer3())) {
     head(primers[, 1:5])
 }
 
+}
+\references{
+Untergasser A, Cutcutache I, Koressaar T, Ye J, Faircloth BC, Remm M,
+Rozen SG (2012). Primer3 - new capabilities and interfaces. \emph{Nucleic
+Acids Research} 40(15):e115. \doi{10.1093/nar/gks596}
+
+Koressaar T, Remm M (2007). Enhancements and modifications of primer
+design program Primer3. \emph{Bioinformatics} 23(10):1289-1291.
+\doi{10.1093/bioinformatics/btm091}
 }

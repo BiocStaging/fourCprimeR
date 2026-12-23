@@ -29,13 +29,36 @@ adapterTails <- function() {
 #' findPrimer3()
 #' @export
 findPrimer3 <- function() {
+    path <- .primer3Path()
+    if (nzchar(path)) .checkPrimer3Version(path)
+    path
+}
+
+#' Path to the Primer3 executable, without checking its version
+#'
+#' @return The path to `primer3_core`, or `""` if it cannot be found.
+#' @noRd
+.primer3Path <- function() {
     candidates <- c(getOption("fourCprimeR.primer3", ""),
         Sys.getenv("PRIMER3_CORE"), Sys.which("primer3_core"))
     candidates <- candidates[nzchar(candidates) & file.exists(candidates)]
-    if (length(candidates) == 0) return("")
-    path <- unname(candidates[1])
-    .checkPrimer3Version(path)
-    path
+    if (length(candidates)) unname(candidates[1]) else ""
+}
+
+#' Tell the user if Primer3 is missing when the package is attached
+#'
+#' @param libname,pkgname See [base::.onAttach()].
+#' @return `NULL`, invisibly.
+#' @noRd
+.onAttach <- function(libname, pkgname) {
+    if (!nzchar(.primer3Path()))
+        packageStartupMessage("Warning: primer3_core was not found. ",
+            "fourCprimeR needs Primer3 (>= 2.5.0) to design primers.\n",
+            "To install it, see ",
+            "https://github.com/drierlab/fourCprimeR/blob/devel/INSTALL\n",
+            "If it is installed, put it on the PATH or set the PRIMER3_CORE ",
+            "environment variable.")
+    invisible(NULL)
 }
 
 ## Versions already checked in this session, by executable path.
@@ -91,6 +114,22 @@ findPrimer3 <- function() {
 #' non-reading primer within `distanceNonreading` bp of the second-cutter
 #' (RE2) site; both point out of the fragment (inverse PCR).
 #'
+#' @section Primer3 settings:
+#' The default settings file, `primer3_settings.txt`, is derived from
+#' `settings_files/p3_th_settings.txt` in the Primer3 source
+#' (<https://github.com/primer3-org/primer3>), which is distributed under
+#' the GPL-2.0 license. Its comments were rewritten and some values changed
+#' for 4C-seq; the header of the file lists the changes.
+#'
+#' @references
+#' Untergasser A, Cutcutache I, Koressaar T, Ye J, Faircloth BC, Remm M,
+#' Rozen SG (2012). Primer3 - new capabilities and interfaces. *Nucleic
+#' Acids Research* 40(15):e115. \doi{10.1093/nar/gks596}
+#'
+#' Koressaar T, Remm M (2007). Enhancements and modifications of primer
+#' design program Primer3. *Bioinformatics* 23(10):1289-1291.
+#' \doi{10.1093/bioinformatics/btm091}
+#'
 #' @param fragEnds A `GRanges` of fragment ends from [findFragmentEnds()].
 #' @param distanceReading Maximum distance (bp) of the reading primer from
 #'     the RE1 end of the fragment.
@@ -101,7 +140,8 @@ findPrimer3 <- function() {
 #' @param maxTmDifference Maximum Tm difference within a primer pair.
 #' @param primer3 Path to the `primer3_core` executable.
 #' @param settingsFile Primer3 settings file. Defaults to the file shipped
-#'     with the package.
+#'     with the package, which is derived from a Primer3 settings file (see
+#'     the section on Primer3 settings in [designPrimers()]).
 #' @param tails Adapter tails, see [adapterTails()].
 #' @param readingPrimerAtRE1 Where the reading primer may end. `"force"`:
 #'     its 3' end must include the whole RE1 site, so reads go straight from

@@ -1,3 +1,12 @@
+# fourCprimeR 0.99.4
+
+Changes in response to the Bioconductor review:
+
+* Loading the package with `library()` shows a message if Primer3 is not
+  found, with a link to the installation instructions.
+* The README and `?designPrimers` cite Primer3 and state that the default
+  Primer3 settings are derived from a settings file in the Primer3 source.
+
 # fourCprimeR 0.99.3
 
 * Rewrapped a vignette line longer than 80 characters (BiocCheck NOTE).

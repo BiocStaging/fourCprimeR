@@ -74,6 +74,20 @@ multi-viewpoint experiments. *bioRxiv*.
 
 `citation("fourCprimeR")` gives the reference in BibTeX as well.
 
+fourCprimeR designs primers with Primer3, so please cite Primer3 too:
+
+- Untergasser A, Cutcutache I, Koressaar T, Ye J, Faircloth BC, Remm M,
+  Rozen SG (2012). Primer3 - new capabilities and interfaces. *Nucleic Acids
+  Research* 40(15):e115. <https://doi.org/10.1093/nar/gks596>
+- Koressaar T, Remm M (2007). Enhancements and modifications of primer design
+  program Primer3. *Bioinformatics* 23(10):1289-1291.
+  <https://doi.org/10.1093/bioinformatics/btm091>
+
+The default Primer3 settings (`inst/extdata/primer3_settings.txt`) are
+derived from `settings_files/p3_th_settings.txt` in the
+[Primer3 source](https://github.com/primer3-org/primer3), which is
+distributed under the GPL-2.0 license.
+
 ## Authors
 
 - Ameen Haj-Yahia ([GitHub](https://github.com/ameenhy),
